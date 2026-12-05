@@ -1,5 +1,5 @@
-import {touchRecent} from './database.js?v=097';
-import {write} from './database.js?v=097';
+import {touchRecent} from './database.js?v=100';
+import {write} from './database.js?v=100';
 const all=(db,s)=>new Promise((ok,no)=>{const r=db.transaction(s).objectStore(s).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const remove=(db,s,id)=>new Promise((ok,no)=>{const t=db.transaction(s,'readwrite');t.objectStore(s).delete(id);t.oncomplete=ok;t.onerror=()=>no(t.error)});
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};

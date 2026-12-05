@@ -1,4 +1,4 @@
-import {stores,write} from './database.js?v=097';
+import {stores,write} from './database.js?v=100';
 const keys=['daybox-calc-layout','daybox-list-layout'];
 const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const done=t=>new Promise((ok,no)=>{t.oncomplete=ok;t.onabort=()=>no(t.error||Error('Transaction aborted'));t.onerror=()=>no(t.error)});

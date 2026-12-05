@@ -1,4 +1,4 @@
-# DAYBOX v0.9.6
+# DAYBOX v1.0.0
 1. 기존 앱에서 전체 JSON 백업을 다운로드하고 보관합니다.
 2. Live Server를 종료하고 ZIP을 기존 폴더에 덮어씁니다. 기존 주소와 포트를 유지합니다.
 3. Live Server를 재실행하고 버전을 확인합니다. 이전 화면이 남으면 DAYBOX 탭을 모두 닫고 다시 엽니다. 사이트 데이터는 삭제하지 마세요.
@@ -7,3 +7,4 @@
 
 ## GitHub Pages 배포
 공개 저장소에 압축을 푼 앱 소스만 업로드합니다. Settings > Pages > Deploy from a branch > main / (root) > Save. 개인 백업 JSON은 업로드하지 않습니다. 배포 URL은 기존 localhost와 별도 저장 영역이므로 백업 파일로 복원합니다.
+

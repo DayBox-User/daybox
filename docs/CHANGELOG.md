@@ -73,3 +73,6 @@ Home widget order and target, recent records, memo formatting preview and folder
 ## v0.9.7
 - Constrain native date/time controls; stack time fields on mobile.
 - Preserve live editor selection and typing state during formatting toggles.
+
+## v1.0.0 — 2026-12-06
+- v0.9.7 사용자 최종 검수 승인 기반 정식 출시. 버전 및 캐시 식별자 갱신. DB 및 기능 변경 없음.
