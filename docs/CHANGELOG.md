@@ -58,14 +58,14 @@ Home widget order and target, recent records, memo formatting preview and folder
 ## v0.9.2
 - Rich memo editor with sanitized HTML and plain text previews; explicit folder deletion choices.
 
-## v0.9.5
+## v0.9.6
 - Home calculation and project cards now use the same two-column layout as memo and list cards. Upcoming remains full width.
 - Retains v0.9.2 memo changes pending user inspection.
 
-## v0.9.5
+## v0.9.6
 - Read-only memo view with explicit Edit action.
 - Atomic future recurrence split, count adjustment, exception transfer, attachment and project relation copy.
 - Browser/device verification pending.
 
-## v0.9.5
+## v0.9.6
 - 메모 열람 편집 버튼 배경 및 글자 대비 수정, 배포 안내 추가.
