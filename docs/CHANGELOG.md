@@ -69,3 +69,7 @@ Home widget order and target, recent records, memo formatting preview and folder
 
 ## v0.9.6
 - 메모 열람 편집 버튼 배경 및 글자 대비 수정, 배포 안내 추가.
+
+## v0.9.7
+- Constrain native date/time controls; stack time fields on mobile.
+- Preserve live editor selection and typing state during formatting toggles.
