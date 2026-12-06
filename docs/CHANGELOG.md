@@ -76,3 +76,15 @@ Home widget order and target, recent records, memo formatting preview and folder
 
 ## v1.0.0 — 2026-12-06
 - v0.9.7 사용자 최종 검수 승인 기반 정식 출시. 버전 및 캐시 식별자 갱신. DB 및 기능 변경 없음.
+
+## v1.0.1 — 2026-12-06 (release candidate)
+- Calculation details default to read mode.
+- Manual ordering using up/down buttons for calculation/list cards (all view) and items (checklist completion groups retained).
+- IndexedDB record fields preserve manual order in full backups. No schema change.
+- Cache version updated.
+
+### v1.0.1 revision 2
+- Card and item reorder controls are available only in explicit edit mode.
+- Preserve calculation edit mode during reorder refresh; reset on leaving detail.
+- Checklist reorder remains within completion groups; card reorder remains in all-list view.
+- Refresh shell cache revision.

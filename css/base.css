@@ -195,3 +195,5 @@ main[data-page=home] .grid > .home-widget.hero{grid-column:1/-1;}
 #main[data-page=events] .cal-editor input:is([type=date],[type=time]){-webkit-appearance:none;appearance:none;display:block!important;width:100%!important;inline-size:100%!important;min-width:0!important;min-inline-size:0!important;max-width:100%!important;max-inline-size:100%!important;box-sizing:border-box!important;margin-inline:0!important;padding:10px 12px!important;height:48px;overflow:hidden;text-align:left}
 #main[data-page=events] .cal-editor input:is([type=date],[type=time])::-webkit-date-and-time-value{min-width:0;max-width:100%;margin:0;text-align:left}
 @media(max-width:600px){#main[data-page=events] .cal-editor .cal-pair{grid-template-columns:minmax(0,1fr);gap:0}}
+
+.order-controls{display:flex;justify-content:flex-end;gap:6px;padding:4px 0}.order-controls button{min-width:44px;min-height:44px;padding:4px 10px}.order-controls button:disabled{opacity:.35}.inline-panel:not(.editing)>.order-controls{display:none}

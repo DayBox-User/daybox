@@ -1,6 +1,6 @@
-import {touchRecent} from './database.js?v=100';
-import {linkProject,copyListToCalculation} from './projects.js?v=100';
-import {write} from './database.js?v=100';
+import {touchRecent} from './database.js?v=101r2';
+import {linkProject,copyListToCalculation} from './projects.js?v=101r2';
+import {write} from './database.js?v=101r2';
 const day=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const date=s=>new Date(s+'T12:00:00');const add=(s,n)=>{let d=date(s);d.setDate(d.getDate()+n);return day(d)};const diff=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/86400000);
 const all=(db,s)=>new Promise((ok,no)=>{let r=db.transaction(s).objectStore(s).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
