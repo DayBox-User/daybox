@@ -1,3 +1,6 @@
+# v1.1.0 — Premium design
+Shared editorial palette, typography stacks, controls, library filters, home widgets, detail surfaces and dialogs. Existing data schema and feature logic retained. Local system fonts only; physical device QA pending.
+
 ## v0.2.4
 - Entire home widget is a native navigation link.
 - Dark home cards have distinct surfaces and borders; typography and database unchanged.
