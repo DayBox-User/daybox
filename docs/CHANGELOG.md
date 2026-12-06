@@ -92,3 +92,6 @@ Home widget order and target, recent records, memo formatting preview and folder
 ### v1.0.1 R5
 - Shared library toolbar and folder navigation button sizing across memo, checklist and calculation.
 - Unified folder-list return label in Korean, English and Japanese.
+
+## v1.0.1 R6
+- Folder contents ordering in memo, checklist and calculation; separate folder header and collapsed management menu.

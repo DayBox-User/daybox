@@ -1,10 +1,10 @@
-import {backupScreen,cleanup} from './backup.js?v=101r5';
-import {projectScreen,globalSearch} from './projects.js?v=101r5';
-import {calendarScreen,upcomingEvents} from './calendar.js?v=101r5';
-import {calculationScreen,calculationCount} from './calculation.js?v=101r5';
-import {checklistScreen,listCount} from './checklist.js?v=101r5';
-import {memoScreen,memoCount} from './memo.js?v=101r5';
-import {openDB,read,write,defaults,stores} from './database.js?v=101r5';
+import {backupScreen,cleanup} from './backup.js?v=101r6';
+import {projectScreen,globalSearch} from './projects.js?v=101r6';
+import {calendarScreen,upcomingEvents} from './calendar.js?v=101r6';
+import {calculationScreen,calculationCount} from './calculation.js?v=101r6';
+import {checklistScreen,listCount} from './checklist.js?v=101r6';
+import {memoScreen,memoCount} from './memo.js?v=101r6';
+import {openDB,read,write,defaults,stores} from './database.js?v=101r6';
 const $=s=>document.querySelector(s), main=$('#main'), media=matchMedia('(prefers-color-scheme: dark)');
 let db,prefs={...defaults},dict={},queue=Promise.resolve();const tabs=['home','events','memos','lists','calculations'];const paths=['M3 11 12 3 21 11V21H15V14H9V21H3Z','M4 5H20V21H4ZM4 10H20M8 3V7M16 3V7','M5 3H19V21H5ZM8 8H16M8 12H16M8 16H13','M3 6 5 8 8 4M11 6H21M3 13 5 15 8 11M11 13H21M3 20H8M11 20H21','M5 3H19V21H5ZM8 7H16M8 12H9M15 12H16M8 16H9M15 16H16'];
 const t=k=>dict[k]||k;const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};

@@ -210,3 +210,9 @@ main[data-page=home] .grid > .home-widget.hero{grid-column:1/-1;}
 #main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .folder-filter-row>.folder-order-toggle{margin-left:auto}
 #main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .library-folder-heading>h2{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
 #main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .library-folder-back{margin:0 0 6px}
+/* R6: independent folder heading and collapsed management menu */
+#main .library-folder-header{margin-bottom:12px;position:relative}
+#main .library-folder-heading{position:relative}
+#main .library-folder-menu{position:absolute;right:0;top:100%;z-index:10;display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--card,Canvas);color:var(--ink,CanvasText);border:1px solid currentColor;border-radius:12px;box-shadow:0 4px 12px #0002}
+#main .library-folder-menu[hidden]{display:none!important}
+#main .library-folder-menu button{min-height:44px;white-space:nowrap}
