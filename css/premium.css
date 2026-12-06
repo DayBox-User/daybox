@@ -32,3 +32,26 @@ html #main[data-page=home]>h1{font-family:Georgia,'Times New Roman',serif;font-s
 nav a{font-size:11px}nav a[aria-current=page]{color:var(--ink)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 @media(max-width:360px){#main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .folder-filter-row>button{padding-inline:4px;font-size:10px}}
+
+/* 1.1.1 home refinement */
+html #main[data-page=home]{padding-top:20px}
+html #main[data-page=home] .intro{margin:0 0 20px;display:flex;flex-direction:column;gap:5px}
+html #main[data-page=home] .intro h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(36px,10vw,48px);font-weight:400;letter-spacing:.08em;line-height:1.15;margin:0}
+#main[data-page=home] .intro :is(.date-line,.slogan){margin:0}#main[data-page=home] .intro .slogan{font-size:16px}#main[data-page=home] .grid{gap:12px}
+#main[data-page=home] .grid>.home-widget{min-height:0;padding:14px;gap:6px;overflow-wrap:anywhere}
+#main[data-page=home] .grid>.count-widget{min-height:126px}
+#main[data-page=home] .widget-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px}
+#main[data-page=home] .widget-icon{margin:0;display:flex}#main[data-page=home] .widget-arrow{font-size:18px;line-height:1;color:inherit}
+#main[data-page=home] .home-widget h2{margin:0;font-size:15px;line-height:1.35}
+#main[data-page=home] .home-widget .widget-count{margin:0;font-size:30px;line-height:1.15}
+#main[data-page=home] .widget-label{font-size:10px;letter-spacing:.1em;color:var(--muted);margin-top:auto}
+#main[data-page=home] .grid>.hero{padding:16px;gap:10px}
+#main[data-page=home] .upcoming-rows{width:100%;font-size:13px;color:#e8e5df}
+#main[data-page=home] .upcoming-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #ffffff30}
+#main[data-page=home] .upcoming-date{flex:0 0 48px;display:flex;flex-direction:column;align-items:center;border-right:1px solid #ffffff40;padding-right:8px;line-height:1.2}
+#main[data-page=home] .upcoming-date span{font-size:11px}#main[data-page=home] .upcoming-date strong{font-size:28px;font-weight:400}
+#main[data-page=home] .upcoming-detail{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}#main[data-page=home] .upcoming-detail strong{font-size:15px;font-weight:500;color:#fff}#main[data-page=home] .upcoming-detail small{color:#ddd;font-size:11px}
+#main[data-page=home] .grid>.backup-widget{grid-column:1/-1;font-size:13px;min-height:44px}
+#main[data-page=home] .recent-card{padding:14px;margin:16px 0 0}#main[data-page=home] .recent-link{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ink);text-decoration:none;min-height:44px;font-size:14px}#main[data-page=home] .recent-link:after{content:'›';color:var(--muted);font-size:20px;flex:none}
+#main[data-page=home] .home-version{margin:16px 0 0;font-size:11px;letter-spacing:.04em}
+@media(max-width:1049px){header{padding-block:5px}#nav{padding-top:3px;padding-bottom:calc(3px + env(safe-area-inset-bottom))}#nav a{min-height:44px;padding:3px 0}#nav svg{width:21px;height:21px;margin-bottom:2px}html #main[data-page=home]{padding-bottom:calc(72px + env(safe-area-inset-bottom))}}
