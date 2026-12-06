@@ -201,3 +201,12 @@ main[data-page=home] .grid > .home-widget.hero{grid-column:1/-1;}
 #main .memo-library .memo-item progress{display:block;width:100%;margin:6px 0} #main .memo-library .memo-item small{display:block} #main .memo-library .memo-item{overflow-wrap:anywhere}
 
 #main .folder-filter-row{display:flex;flex-wrap:nowrap;align-items:center;gap:4px}#main .folder-filter-row>button{flex:0 1 auto;min-width:0;padding:8px 6px;white-space:nowrap;font-size:clamp(10px,3vw,14px)}#main .folder-filter-row>.folder-order-toggle{margin-left:auto}#main .folder-order-toggle[hidden]{display:none}#main .folder-order-controls{display:flex;justify-content:flex-end}#main .folder-open:disabled{opacity:1}
+
+/* R5: shared library controls, independent of module-specific legacy rules. */
+#main:is([data-page=memos],[data-page=lists],[data-page=calculations]) :is(.memo-top,.memo-layout,.folder-filter-row,.library-folder-heading){display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0}
+#main:is([data-page=memos],[data-page=lists],[data-page=calculations]) :is(.memo-top,.memo-layout,.folder-filter-row,.library-folder-heading)>button,#main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .library-folder-back{box-sizing:border-box;min-height:44px;height:44px;min-width:0;width:auto;padding:7px 10px;font-size:13px;font-weight:500;line-height:1.2;border-radius:999px;white-space:nowrap;text-align:center}
+#main:is([data-page=memos],[data-page=lists],[data-page=calculations]) :is(.memo-top,.memo-layout)>button{flex:1 1 0}
+#main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .folder-filter-row>button{flex:0 1 auto;padding-inline:6px;font-size:clamp(10px,3vw,13px)}
+#main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .folder-filter-row>.folder-order-toggle{margin-left:auto}
+#main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .library-folder-heading>h2{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
+#main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .library-folder-back{margin:0 0 6px}

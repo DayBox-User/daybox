@@ -88,3 +88,7 @@ Home widget order and target, recent records, memo formatting preview and folder
 - Preserve calculation edit mode during reorder refresh; reset on leaving detail.
 - Checklist reorder remains within completion groups; card reorder remains in all-list view.
 - Refresh shell cache revision.
+
+### v1.0.1 R5
+- Shared library toolbar and folder navigation button sizing across memo, checklist and calculation.
+- Unified folder-list return label in Korean, English and Japanese.
