@@ -1,3 +1,6 @@
+## v1.1.1 — Premium Refinement
+- Compact home, project count, monochrome recent links, localized upcoming date and D-day, mobile navigation spacing.
+
 # v1.1.0 — Premium design
 Shared editorial palette, typography stacks, controls, library filters, home widgets, detail surfaces and dialogs. Existing data schema and feature logic retained. Local system fonts only; physical device QA pending.
 
