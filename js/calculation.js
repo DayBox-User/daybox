@@ -1,6 +1,6 @@
-import {folderOrdering} from './folder-order.js?v=101r6';
-import {touchRecent} from './database.js?v=101r6';
-import {linkProject,copyListToCalculation} from './projects.js?v=101r6';
+import {folderOrdering} from './folder-order.js?v=110';
+import {touchRecent} from './database.js?v=110';
+import {linkProject,copyListToCalculation} from './projects.js?v=110';
 const rawMoney=v=>String(v??'').replaceAll(',','');
 const groupedMoney=v=>rawMoney(v).replace(/^(-?)(\d+)(.*)$/,(_,sign,whole,rest)=>sign+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+rest);
 function moneyInput(v=''){const x=document.createElement('input');x.type='text';x.inputMode='decimal';x.value=groupedMoney(v);x.addEventListener('input',()=>{const pos=x.selectionStart??x.value.length;const tail=rawMoney(x.value.slice(pos)).length;x.value=groupedMoney(x.value);let i=x.value.length;let n=tail;while(i>0&&n>0){if(x.value[--i]!==',')n--}x.setSelectionRange(i,i)});return x}
