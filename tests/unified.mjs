@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {dec,fmt,totals,unpaid,displayedQuote,decimal,mul,rateFor,plus,negate} from '../js/money.js';
+import {dec,fmt,totals,unpaid,bankDisplay,decimal,mul,rateFor,plus,negate} from '../js/money.js';
 import {unify} from '../js/migration.js';
 import {stores} from '../js/database.js';
 const won={baseCurrency:'KRW',quotes:{JPY:'105',USD:'0.70',EUR:'0.65'},quantityEnabled:true};
@@ -16,9 +16,9 @@ assert.equal(fmt(dec('9007199254740993.005'),'USD'),'USD 9,007,199,254,740,993.0
 assert.equal(fmt(dec('-0.005'),'USD'),'−USD 0.01');
 assert.equal(decimal(dec('1e-7'),7),'0.0000001');
 assert.equal(decimal(dec('1.25e3'),2),'1250.00');
-assert.equal(displayedQuote({baseCurrency:'USD',rates:{KRW:'0.0007',JPY:'0.007'}},'JPY'),'100');
+assert.equal(bankDisplay({baseCurrency:'USD',rates:{KRW:'0.0007',JPY:'0.007'}},'JPY'),'1000');
 assert.equal(decimal(rateFor({baseCurrency:'USD',rates:{JPY:'0.0067'}},'JPY'),4),'0.0067');
-assert.equal(displayedQuote({baseCurrency:'USD',rates:{JPY:'0.0067'}},'JPY'),'');
+assert.equal(bankDisplay({baseCurrency:'USD',rates:{JPY:'0.0067'}},'JPY'),'');
 assert.deepEqual([...totals(won,[{currency:'CAD',unitPrice:'1'}]).missing],['CAD']);
 for(const n of [1,10,100])assert.equal(decimal(mul(dec('0.70'),dec(n)),2),(0.7*n).toFixed(2));
 const data=Object.fromEntries(stores.map(name=>[name,[]]));
@@ -33,3 +33,11 @@ folders.settings=[{id:'folderOrder:checklist',ids:[null,'A']},{id:'folderOrder:c
 folders.folders=[{id:'A',kind:'checklist',name:'Travel'},{id:'B',kind:'calculation',name:'Travel'}];
 unify(folders);
 assert.deepEqual(folders.settings[0].ids,['B',null,'A']);
+
+const legacyQuotes = {baseCurrency:'KRW',quotes:{JPY:'105',USD:'0.7'}};
+assert.equal(bankDisplay(legacyQuotes,'JPY'),'952.380952380952380952');
+assert.equal(fmt(totals(legacyQuotes,[{currency:'JPY',unitPrice:'210'}]).sum,'KRW'),'KRW 2,000');
+const mixed={baseCurrency:'USD',bankRates:{USD:'1400'},quotes:{JPY:'105'}};
+assert.equal(fmt(totals(mixed,[{currency:'JPY',unitPrice:'210'}]).sum,'USD'),'USD 1.43');
+assert.equal(bankDisplay({baseCurrency:'KRW',bankRates:{VND:'5.41'}},'VND'),'5.41');
+assert.equal(fmt(totals({baseCurrency:'KRW',bankRates:{VND:'5.41'}},[{currency:'VND',unitPrice:'10000'}]).sum,'KRW'),'KRW 541');

@@ -1,10 +1,10 @@
-import { trashAction } from './backup.js?v=120';
-import { dec, mul, plus, negate, fmt, decimal, rateFor, totals, unpaid } from './money.js?v=120';
-import { rateFields } from './rates.js?v=120';
-import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=120';
-import { folderOrdering } from './folder-order.js?v=120';
-import { touchRecent } from './database.js?v=120';
-import { linkProject } from './projects.js?v=120';
+import { trashAction } from './backup.js?v=121';
+import { dec, mul, plus, negate, fmt, decimal, rateFor, totals, unpaid } from './money.js?v=121';
+import { rateFields } from './rates.js?v=121';
+import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=121';
+import { folderOrdering } from './folder-order.js?v=121';
+import { touchRecent } from './database.js?v=121';
+import { linkProject } from './projects.js?v=121';
 const rawMoney = v => String(v ?? '').replaceAll(',', '');
 const groupedMoney = v => rawMoney(v).replace(/^(-?)(\d+)(.*)$/, (_, sign, whole, rest) => sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + rest);
 function moneyInput(v = '') {
@@ -518,6 +518,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         ...(changed ? {
           rates: {},
           quotes: {},
+          bankRates: {},
           rateDate: ''
         } : {}),
         baseCurrency: mode.control.checked ? base.value : l?.baseCurrency || prefs.currency,

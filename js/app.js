@@ -1,10 +1,10 @@
-import { toast } from './interaction.js?v=120';
-import { backupScreen, cleanup } from './backup.js?v=120';
-import { projectScreen, globalSearch } from './projects.js?v=120';
-import { calendarScreen, upcomingEvents } from './calendar.js?v=120';
-import { checklistScreen, listCount } from './checklist.js?v=120';
-import { memoScreen, memoCount } from './memo.js?v=120';
-import { openDB, read, write, defaults, stores } from './database.js?v=120';
+import { toast } from './interaction.js?v=121';
+import { backupScreen, cleanup } from './backup.js?v=121';
+import { projectScreen, globalSearch } from './projects.js?v=121';
+import { calendarScreen, upcomingEvents } from './calendar.js?v=121';
+import { checklistScreen, listCount } from './checklist.js?v=121';
+import { memoScreen, memoCount } from './memo.js?v=121';
+import { openDB, read, write, defaults, stores } from './database.js?v=121';
 const $ = s => document.querySelector(s),
   main = $('#main'),
   media = matchMedia('(prefers-color-scheme: dark)');
@@ -159,6 +159,7 @@ function render() {
     };
     for (const k of prefs.widgets) {
       const c = el('a', undefined, 'card home-widget ' + (k === 'events' ? 'hero wide' : 'count-widget'));
+      c.dataset.widget = k;
       c.href = '#' + k;
       const top = el('div', undefined, 'widget-top');
       const icon = el('span', undefined, 'widget-icon');
@@ -219,7 +220,7 @@ function render() {
         grid.append(a);
       }
     });
-    main.append(grid, el('p', 'DAYBOX · v1.2.0', 'small home-version'));
+    main.append(grid, el('p', 'DAYBOX · v1.2.1', 'small home-version'));
     showRecent(main);
   } else if (r === 'memos') {
     const host = el('div', undefined, 'module-host');
@@ -290,7 +291,7 @@ function render() {
         w.append(s);
       }
     }
-    main.append(w, card(t('database'), db ? `DAYBOX_DB · v${db.version} · ${db.objectStoreNames.length}/${stores.length}` : 'Unavailable'), card(t('recent'), String(prefs.recentLimit)), card(t('version'), 'v1.2.0 · UNIFIED EXPERIENCE'));
+    main.append(w, card(t('database'), db ? `DAYBOX_DB · v${db.version} · ${db.objectStoreNames.length}/${stores.length}` : 'Unavailable'), card(t('recent'), String(prefs.recentLimit)), card(t('version'), 'v1.2.1 · UNIFIED EXPERIENCE'));
     backupScreen(main, db, prefs);
   } else {
     main.append(card(t(r), r === 'search' ? t('searchHint') : r === 'projects' ? t('projectHint') : t('soon'), 'empty'), button(t('back'), () => go('home')));

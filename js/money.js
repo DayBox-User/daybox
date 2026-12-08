@@ -43,24 +43,35 @@ export function fmt(value, currency) {
   const text = decimal(value, digits);
   return (text.startsWith('-') ? '−' : '') + currency + ' ' + text.replace('-', '').replace(/^\d+/, s => s.replace(/\B(?=(\d{3})+(?!\d))/g, ','));
 }
+// Number of foreign units used for a bank quotation in KRW.
+export const bankUnit = currency => ['JPY','VND','IDR','KHR'].includes(currency) ? 100 : 1;
+function quotedPerThousand(list,currency) {
+  const amount=list.bankRates?.[currency];
+  if(amount) return divide(dec(1000 * bankUnit(currency)),dec(amount));
+  if(list.quotes?.[currency]) return dec(list.quotes[currency]);
+}
 export function baseQuote(list) {
   if (list.baseCurrency === 'KRW') return dec('1000');
-  if (list.quotes?.[list.baseCurrency]) return dec(list.quotes[list.baseCurrency]);
+  const quoted=quotedPerThousand(list,list.baseCurrency);
+  if (quoted) return quoted;
   if (list.rates?.KRW) return mul(dec('1000'), dec(list.rates.KRW));
 }
 export function rateFor(list, currency) {
   if (currency === list.baseCurrency) return dec('1');
   const base = baseQuote(list);
   if (base && currency === 'KRW') return divide(base, dec('1000'));
-  if (base && list.quotes?.[currency]) return divide(base, dec(list.quotes[currency]));
+  const quoted=quotedPerThousand(list,currency);
+  if (base && quoted) return divide(base,quoted);
   if (list.rates?.[currency]) return dec(list.rates[currency]);
 }
-export function displayedQuote(list, currency) {
-  if (list.quotes?.[currency]) return list.quotes[currency];
-  const base = baseQuote(list),
-    rate = rateFor(list, currency);
-  if (!base || !rate) return '';
-  return decimal(divide(base, rate), 18).replace(/\.?0+$/, '');
+export function bankDisplay(list,currency) {
+  if(list.bankRates?.[currency]) return list.bankRates[currency];
+  const units=dec(bankUnit(currency)*1000);
+  const quote=quotedPerThousand(list,currency);
+  if(quote) return decimal(divide(units,quote),18).replace(/\.?0+$/,'');
+  const base=baseQuote(list), rate=rateFor(list,currency);
+  if(!base || !rate) return '';
+  return decimal(divide(mul(units,rate),base),18).replace(/\.?0+$/,'');
 }
 export function totals(list, items) {
   let sum = dec('0'),

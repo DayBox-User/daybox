@@ -3,27 +3,27 @@
 :root[data-theme=dark]{--bg:#141414;--card:#202020;--ink:#f2f0eb;--muted:#aaa7a2;--line:#363636;--accent:#e8e5df;--on:#202020}
 html:lang(ko){--sans:Pretendard,'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;--serif:'Noto Serif KR','AppleMyungjo','Nanum Myeongjo',Batang,serif}
 html:lang(ja){--sans:'Noto Sans JP','Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;--serif:'Noto Serif JP','Hiragino Mincho ProN','Yu Mincho',serif}
-html body,html:lang(ko) body{font-family:var(--sans);font-size:16px;line-height:1.65;letter-spacing:-.015em}
-html #main>h1,html:lang(ko) #main:not([data-page=home])>h1{font-family:var(--serif);font-size:30px;font-weight:400;line-height:1.45;letter-spacing:-.025em;margin-bottom:20px}
-html #main[data-page=home]>h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(42px,10vw,48px);letter-spacing:.09em;margin:8px 0}
-#main .slogan{font-family:var(--serif);font-size:19px;font-weight:400;color:var(--ink)}
+html body,html:lang(ko) body{font-family:var(--daybox-font);font-size:16px;line-height:1.65;letter-spacing:-.015em}
+html #main>h1,html:lang(ko) #main:not([data-page=home])>h1{font-family:var(--daybox-font);font-size:30px;font-weight:400;line-height:1.45;letter-spacing:-.025em;margin-bottom:20px}
+html #main[data-page=home]>h1{font-family:var(--daybox-font);font-size:clamp(42px,10vw,48px);letter-spacing:.09em;margin:8px 0}
+#main .slogan{font-family:var(--daybox-font);font-size:19px;font-weight:400;color:var(--ink)}
 #main .date-line{font-size:12px;letter-spacing:.04em}#main .intro{margin-bottom:30px}
 #main .card{border-radius:var(--radius-card);box-shadow:none}#main .card h2{font-size:17px;font-weight:500;line-height:1.5}
 #main .small,#main small{font-size:12px;color:var(--muted)}
-#main button:not(.cal-span),#main select,#main input:not([type=checkbox]):not([type=radio]),#main textarea{border-radius:var(--radius-control);font-family:var(--sans)}
+#main button:not(.cal-span),#main select,#main input:not([type=checkbox]):not([type=radio]),#main textarea{border-radius:var(--radius-control);font-family:var(--daybox-font)}
 #main button:focus-visible,#main a:focus-visible,#main input:focus-visible,#main textarea:focus-visible{outline:2px solid var(--muted);outline-offset:2px}
 #main :is(.memo-top,.memo-layout,.library-actions,.library-modes){gap:8px;background:transparent;border:0;padding:0}
 #main:is([data-page=memos],[data-page=lists],[data-page=calculations]) :is(.memo-top,.memo-layout,.library-actions,.library-modes,.library-folder-heading)>button,#main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .library-folder-back{border-radius:4px;min-height:44px;height:44px;font-size:13px;font-weight:500;line-height:1.2}
 #main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .folder-filter-row{gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
 #main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .folder-filter-row>button{background:transparent;color:var(--muted);border:0;border-bottom:2px solid transparent;border-radius:0;min-height:44px;height:44px;padding-inline:6px;font-size:clamp(10px,3vw,13px)}
 #main:is([data-page=memos],[data-page=lists],[data-page=calculations]) .folder-filter-row>button:is(.primary,[aria-pressed=true]){color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
-#main .library-folder-header{margin:12px 0 20px}#main .library-folder-heading>h2{font-family:var(--serif);font-size:20px;font-weight:500}#main .library-folder-menu{border-color:var(--line);border-radius:8px}
+#main .library-folder-header{margin:12px 0 20px}#main .library-folder-heading>h2{font-family:var(--daybox-font);font-size:20px;font-weight:500}#main .library-folder-menu{border-color:var(--line);border-radius:8px}
 #main .memo-item{padding-block:15px}#main .memo-item button{font-size:16px;font-weight:500}
 #main .home-widget:not(.hero)>p{font-size:32px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--ink);line-height:1.25}
 #main .home-widget.hero{background:#222;color:#fff;border-color:#222}#main .home-widget.hero p{color:#e8e5df;font-size:15px;line-height:1.8}
 :root[data-theme=dark] #main .home-widget.hero{background:#303030;border-color:#505050}
 #main .widget-action{font-size:12px;letter-spacing:.03em}#main .widget-icon svg,nav svg{stroke-width:1.5}
-#main .calc-total{border-radius:12px!important}#main .calc-total-value{font-family:var(--sans);font-weight:500;font-variant-numeric:tabular-nums}
+#main .calc-total{border-radius:12px!important}#main .calc-total-value{font-family:var(--daybox-font);font-weight:500;font-variant-numeric:tabular-nums}
 #main .reference-progress,#main .item-panel,#main .inline-panel,#main .budget-panel,#main .fx-panel,#main .memo-editor{border-radius:12px!important}
 #main .reference-progress strong{font-weight:500}#main progress::-webkit-progress-value{background:var(--accent)}#main progress::-moz-progress-bar{background:var(--accent)}
 #main input[type=checkbox]{accent-color:var(--accent)}
@@ -36,7 +36,7 @@ nav a{font-size:11px}nav a[aria-current=page]{color:var(--ink)}
 /* 1.1.1 home refinement */
 html #main[data-page=home]{padding-top:20px}
 html #main[data-page=home] .intro{margin:0 0 20px;display:flex;flex-direction:column;gap:5px}
-html #main[data-page=home] .intro h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(36px,10vw,48px);font-weight:400;letter-spacing:.08em;line-height:1.15;margin:0}
+html #main[data-page=home] .intro h1{font-family:var(--daybox-font);font-size:clamp(36px,10vw,48px);font-weight:400;letter-spacing:.08em;line-height:1.15;margin:0}
 #main[data-page=home] .intro :is(.date-line,.slogan){margin:0}#main[data-page=home] .intro .slogan{font-size:16px}#main[data-page=home] .grid{gap:12px}
 #main[data-page=home] .grid>.home-widget{min-height:0;padding:14px;gap:6px;overflow-wrap:anywhere}
 #main[data-page=home] .grid>.count-widget{min-height:126px}
@@ -76,3 +76,8 @@ html #main[data-page=home] .intro h1{font-family:Georgia,'Times New Roman',serif
   #nav a{flex-direction:column;justify-content:center;gap:3px;min-height:44px;padding:4px}
   #status{left:50%;bottom:68px}
 }
+
+#main[data-page=home] .grid > [data-widget=projects]{grid-column:1/-1}
+html #main[data-page=home] .intro h1,header .brand{font-family:Georgia,"Times New Roman",serif}
+button,input,select,textarea,dialog{font-family:var(--daybox-font)}
+html #main[data-page]:not([data-page=home]) > h1{font:650 30px/1.3 var(--daybox-font)!important;letter-spacing:-.025em}

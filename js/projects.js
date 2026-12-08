@@ -1,6 +1,6 @@
-import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=120';
-import { touchRecent } from './database.js?v=120';
-import { write } from './database.js?v=120';
+import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=121';
+import { touchRecent } from './database.js?v=121';
+import { write } from './database.js?v=121';
 const all = (db, s) => new Promise((ok, no) => {
   const r = db.transaction(s).objectStore(s).getAll();
   r.onsuccess = () => ok(r.result);

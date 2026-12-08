@@ -30,7 +30,7 @@ const one=sel=>D().querySelector(sel);
 const btn=text=>[...D().querySelectorAll('button')].find(b=>b.textContent===text);
 const route=async hash=>{frame.contentWindow.location.hash=hash;await delay(100)};
 await wait(()=>one('.calc-total'));check(D().querySelectorAll('#nav a').length===6,'nav');check(one('.calc-total').textContent.includes('KRW 2,000'),'legacy sum');
-const {openDB}=await import('/daybox/js/database.js?v=120'),newDB=await openDB(),bk=await import('/daybox/js/backup.js?v=120');
+const {openDB}=await import('/daybox/js/database.js?v=121'),newDB=await openDB(),bk=await import('/daybox/js/backup.js?v=121');
 const snap=async()=>(await bk.makeBackup(newDB)).data;const upgraded=await snap();
 check(upgraded.lists.length===3&&!upgraded.calculations.length&&upgraded.listItems[0].listId==='calc','unification');
 check(same(upgraded.attachments,legacy.data.attachments)&&upgraded.listItems[0].link==='https://example.org','photo/link');check(upgraded.folders.length===2&&upgraded.folders.every(f=>f.kind==='checklist'&&f.name==='여행'),'folders');
@@ -49,16 +49,20 @@ const changedItem=(await snap()).listItems.find(x=>x.id==='yen');check(changedIt
 await log('PASS ordinary-mode edit retains hidden price and currency');
 
 btn('환율 설정').click();await wait(()=>one('label.memo-field input[inputmode=decimal]'));
-const field=code=>[...D().querySelectorAll('label')].find(l=>l.firstChild.textContent==='1,000 KRW = '+code).querySelector('input');
-const jpy=field('JPY');jpy.value='105.125';jpy.oninput();check(jpy.parentElement.textContent.includes('100,000 KRW = 10512.500 JPY'),'preview');btn('저장 및 완료').click();
-await wait(()=>one('.calc-total')?.textContent.includes('KRW 1,998'));await log('PASS decimal quote preview and commit');
+const field=code=>[...D().querySelectorAll('label')].find(l=>l.firstChild.textContent===(code==='JPY'?100:1)+' '+code+' → KRW').querySelector('input');
+check(field('JPY').value==='952.38095238','old raw rate shown per 100 yen');
+btn('저장 및 완료').click();await wait(()=>one('.calc-total'));
+check((await snap()).lists.find(x=>x.id==='calc').rates.JPY==='9.5238095238','no-edit save preserves old rate');
+btn('환율 설정').click();await delay(30);
+const jpy=field('JPY');jpy.value='950.25';jpy.oninput();check(jpy.parentElement.textContent.includes('1,000 JPY = 9502.50 KRW'),'preview');btn('저장 및 완료').click();
+await wait(()=>one('.calc-total')?.textContent.includes('KRW 1,996'));await log('PASS decimal quote preview and commit');
 await route('projects/p');btn('리스트 · Tokyo').click();await wait(()=>one('.calc-total'));await route('search');
 let search=one('input[type=search]');search.value='Ticket';search.oninput();btn('리스트 · Tokyo').click();await wait(()=>one('.calc-total'));
 await route('home');await wait(()=>one('.recent-link[href="#lists/calc"]'));check(one('.count-widget[href="#lists/calc"]'),'home target');
 await log('PASS project link, child search, recent and home card');
-await route('lists');btn('새 리스트').click();await delay(25);check(!mode().checked,'new list default');mode().click();let name=one('input[type=text]');name.value='USD trip';const base=[...D().querySelectorAll('label')].find(l=>l.firstChild.textContent==='기준 통화').querySelector('select');base.value='USD';btn('리스트 항목 작성').click();await wait(()=>one('.calc-total'));btn('환율 설정').click();await delay(25);for(const [c,v] of [['USD','0.70'],['JPY','105']]){field(c).value=v;field(c).oninput()}btn('저장 및 완료').click();await wait(()=>one('.calc-total'));
-const m=await import('/daybox/js/money.js?v=120'),usd=(await snap()).lists.find(x=>x.name==='USD trip');
-check(m.fmt(m.totals(usd,[{unitPrice:'1000',currency:'KRW'},{unitPrice:'105',currency:'JPY'}]).sum,'USD')==='USD 1.40','cross rate');await log('PASS new list defaults, create with calculation ON, non-KRW cross rates');
+await route('lists');btn('새 리스트').click();await delay(25);check(!mode().checked,'new list default');mode().click();let name=one('input[type=text]');name.value='USD trip';const base=[...D().querySelectorAll('label')].find(l=>l.firstChild.textContent==='기준 통화').querySelector('select');base.value='USD';btn('리스트 항목 작성').click();await wait(()=>one('.calc-total'));btn('환율 설정').click();await delay(25);for(const [c,v] of [['USD','1400'],['JPY','980']]){field(c).value=v;field(c).oninput()}btn('저장 및 완료').click();await wait(()=>one('.calc-total'));
+const m=await import('/daybox/js/money.js?v=121'),usd=(await snap()).lists.find(x=>x.name==='USD trip');
+check(m.fmt(m.totals(usd,[{unitPrice:'1000',currency:'KRW'},{unitPrice:'105',currency:'JPY'}]).sum,'USD')==='USD 1.45','cross rate');await log('PASS new list defaults, create with calculation ON, non-KRW cross rates');
 const quick=one('.calc-quick');quick.querySelectorAll('input')[0].value='Coffee';quick.querySelectorAll('input')[1].value='2.35';quick.querySelector('button').click();
 await wait(()=>one('.calc-total')?.textContent.includes('USD 2.35'));
 const checkItem=one('.inline-row input[type=checkbox]');checkItem.click();
@@ -69,6 +73,20 @@ await log('PASS item entry, decimal USD amount, completion and unpaid balance');
 
 for(const lang of ['en','ja','ko']){await route('settings');const s=one('.setting select');s.value=lang;s.onchange();await wait(()=>D().documentElement.lang===lang);await wait(()=>one('#nav a[href="#lists"]').textContent===({en:'LIST',ko:'리스트',ja:'リスト'})[lang]);}
 await log('PASS three live languages');
+const fonts=new Set();
+for(const menu of ['home','events','memos','lists','projects','settings']){
+  await route(menu);
+  const sample=one(menu==='home'?'.widget-top + h2':'#main>h1');
+  fonts.add(frame.contentWindow.getComputedStyle(sample).fontFamily);
+}
+check(fonts.size===1,'menu font consistency');
+await route('settings');
+const widgets=[...D().querySelectorAll('label.setting')];
+const project=widgets.find(l=>l.textContent.trim()==='프로젝트')?.querySelector('input');
+if(project&&!project.checked){project.click();await delay(100);}
+await route('home');const card=await wait(()=>one('[data-widget=projects]'));
+check(Math.abs(card.getBoundingClientRect().width-card.parentNode.getBoundingClientRect().width)<2,'project spans grid');
+await log('PASS unified fonts and full-width project card');
 await route('settings');const theme=D().querySelectorAll('.setting select')[1];theme.value='dark';theme.onchange();await wait(()=>D().documentElement.dataset.theme==='dark');
 await route('events');await wait(()=>one('.module-host button'));await route('memos');await wait(()=>one('.module-host button'));
 await log('PASS dark mode, events and memo screen loads');
@@ -83,7 +101,7 @@ await log('PASS restore file control and premium confirmation');
 await bk.restore(newDB,bk.validate(legacy));const a=await snap();await bk.restore(newDB,bk.validate(legacy));check(same(a,await snap()),'repeated restore');const current=await bk.makeBackup(newDB);await bk.restore(newDB,bk.validate(JSON.parse(JSON.stringify(current))));check(same(a,await snap()),'roundtrip');
 const bad=JSON.parse(JSON.stringify(legacy));bad.data.lists[0].id='calc';let failed=false;try{await bk.restore(newDB,bk.validate(bad))}catch{failed=true}check(failed&&same(a,await snap()),'rollback');
 await log('PASS original backup, repeated restore, new JSON round trip, collision rollback');
-const {upgradeRecords,migrationStores}=await import('/daybox/js/migration.js?v=120');
+const {upgradeRecords,migrationStores}=await import('/daybox/js/migration.js?v=121');
 const openTest=(version,upgrade)=>new Promise((ok,no)=>{const r=indexedDB.open('DAYBOX_QA_COLLISION',version);r.onupgradeneeded=()=>upgrade(r);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const collision=await openTest(1,r=>{for(const store of migrationStores)r.result.createObjectStore(store,{keyPath:'id'});for(const store of ['lists','calculations'])r.transaction.objectStore(store).put({id:'same',name:store})});collision.close();
 let aborted=false;try{await openTest(2,r=>upgradeRecords(r.transaction,()=>{}))}catch{aborted=true}
@@ -94,7 +112,7 @@ const folderButtons=[...D().querySelectorAll('.folder-open')].filter(b=>b.textCo
 folderButtons[1].click();await wait(()=>one('.library-folder-header'));btn('⋯ 더보기').click();await wait(()=>one('dialog[open]'));check(one('dialog').textContent.includes('이름 변경'),'folder actions');[...D().querySelectorAll('dialog button')].find(b=>b.textContent==='취소').click();await delay(40);
 frame.style.width='390px';await route('lists/calc');await wait(()=>one('.calc-total'));check(one('#nav').scrollWidth<=frame.contentWindow.innerWidth,'390px menu');frame.style.width='360px';await delay(50);check(one('#nav').scrollWidth<=frame.contentWindow.innerWidth,'360px menu');
 await log('PASS same-name folder UI, management sheet and mobile navigation widths');
-check((await caches.keys()).includes('daybox-shell-v1.2.0')&&!(await caches.keys()).includes('daybox-shell-v1.1.2'),'cache');
+check((await caches.keys()).includes('daybox-shell-v1.2.1')&&!(await caches.keys()).includes('daybox-shell-v1.1.2'),'cache');
 await fetch('/offline',{method:'POST'});await route('calculations/calc');const offlineLoad=new Promise(ok=>frame.addEventListener('load',ok,{once:true}));frame.contentWindow.location.reload();await offlineLoad;await wait(()=>one('.calc-total')?.textContent.includes('KRW 2,000'));
 await log('PASS service worker cache replacement and offline navigation with legacy route');
 await log('COMPLETE');

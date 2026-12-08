@@ -1,6 +1,6 @@
-import { unify } from './migration.js?v=120';
-import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=120';
-import { stores, write } from './database.js?v=120';
+import { unify } from './migration.js?v=121';
+import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=121';
+import { stores, write } from './database.js?v=121';
 const keys = ['daybox-calc-layout', 'daybox-list-layout'];
 const req = r => new Promise((ok, no) => {
   r.onsuccess = () => ok(r.result);

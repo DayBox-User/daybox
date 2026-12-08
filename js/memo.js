@@ -1,6 +1,6 @@
-import {askConfirm,askPrompt,showAlert,choose,folderMenu} from './interaction.js?v=120';
-import {folderOrdering} from './folder-order.js?v=120';
-import {linkProject} from './projects.js?v=120';
+import {askConfirm,askPrompt,showAlert,choose,folderMenu} from './interaction.js?v=121';
+import {folderOrdering} from './folder-order.js?v=121';
+import {linkProject} from './projects.js?v=121';
 const all=(db,s)=>new Promise((ok,no)=>{const r=db.transaction(s).objectStore(s).getAll();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const tx=(db,ops)=>new Promise((ok,no)=>{const t=db.transaction([...new Set(ops.map(o=>o[0]))],'readwrite');for(const [s,v,del] of ops)del?t.objectStore(s).delete(v):t.objectStore(s).put(v);t.oncomplete=ok;t.onabort=t.onerror=()=>no(t.error)});
 const id=()=>(crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')), now=()=>new Date().toISOString();
