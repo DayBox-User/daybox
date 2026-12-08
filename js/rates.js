@@ -1,4 +1,4 @@
-import { dec, mul, divide, decimal, bankUnit, bankDisplay, baseQuote } from './money.js?v=121';
+import { dec, divide, decimal, bankUnit, bankDisplay, baseQuote } from './money.js?v=122';
 export function rateFields(list, currencies, language) {
   const labels = {
     ko: ['은행 고시 단위에 해당하는 원화 금액을 입력해 주세요.', '기준 통화 환율을 먼저 입력해 주세요.', '기존 환율', '예시', '환율은 0보다 큰 소수로 입력해 주세요.'],
@@ -25,24 +25,29 @@ export function rateFields(list, currencies, language) {
     input.inputMode = 'decimal';
     label.append(input);
     const initial = bankDisplay(list, code);
-    input.value = initial;
-    fields.set(code, {
-      input,
-      initial
-    });
-    if (!initial && list.rates?.[code]) add('small', labels[2] + ' · 1 ' + code + ' = ' + list.rates[code] + ' ' + list.baseCurrency, label);
-    const preview = add('small', '', label);
-    const update = () => {
-      const value = input.value.trim();
-      const valid = /^\d+(?:\.\d+)?$/.test(value) && dec(value)[0] > 0n;
-      input.setCustomValidity(value && !valid ? labels[4] : '');
-      preview.textContent = valid ? ['1', '10', '100'].map(scale => {
-        const amount = decimal(divide(dec(Number(scale)*1000*unit),dec(value)),4).replace(/\.?0+$/,'') || '0';
-        return Number(BigInt(scale) * 1000n).toLocaleString('en') + ' KRW = ' + amount + ' ' + code;
-      }).join(' · ') : '';
-      if(valid && code==='JPY') preview.textContent='1,000 JPY = '+decimal(mul(dec(value),dec('10')),Math.max(0,(value.split('.')[1]||'').length))+' KRW · '+preview.textContent;
+    const state={input,initial,raw:initial};
+    fields.set(code,state);
+    const display=value=>decimal(dec(value),1).replace(/\.0$/,'');
+    const preview = add('small','',label);
+    preview.className='fx-preview';
+    const error=add('small','',label);
+    error.className='field-feedback';
+    error.setAttribute('aria-live','polite');
+    const update=()=>{
+      const value=state.raw;
+      const valid=/^\d+(?:\.\d+)?$/.test(value)&&dec(value)[0]>0n;
+      error.textContent=value&&!valid?labels[4]:'';
+      input.setCustomValidity(error.textContent);
+      preview.textContent=valid?[1000,10000,100000].map(won=>{
+        const converted=decimal(divide(dec(won*unit),dec(value)),1).replace(/\.0$/,'');
+        return won.toLocaleString('en')+' KRW = '+converted+' '+code;
+      }).join(' · '):'';
     };
-    input.oninput = update;
+    input.value=initial?display(initial):'';
+    input.onfocus=()=>{input.value=state.raw};
+    input.oninput=()=>{state.raw=input.value.trim();update()};
+    input.onblur=()=>{if(state.raw&&input.validity.valid)input.value=display(state.raw)};
+    if(!initial && list.rates?.[code])add('small',labels[2]+' · 1 '+code+' = '+display(list.rates[code])+' '+list.baseCurrency,label);
     update();
   }
   return {
@@ -60,16 +65,20 @@ export function rateFields(list, currencies, language) {
       };
       for (const [code, {
         input,
-        initial
+        initial,raw
       }] of fields) {
         if (!input.reportValidity()) return null;
-        const value = input.value.trim();
+        const value = raw;
         if (value === initial) continue;
         if (code === list.baseCurrency) delete next.rates.KRW;else delete next.rates[code];
         delete next.quotes[code];
         if (value) next.bankRates[code] = value;else delete next.bankRates[code];
       }
-      if ((Object.keys(next.quotes).length || Object.keys(next.bankRates).length) && !baseQuote(next)) throw Error(labels[1]);
+      if ((Object.keys(next.quotes).length || Object.keys(next.bankRates).length) && !baseQuote(next)) {
+        const base=fields.get(list.baseCurrency).input;
+        base.parentElement.querySelector('.field-feedback').textContent=labels[1];
+        base.focus();return null;
+      }
       return next;
     }
   };

@@ -1,10 +1,10 @@
-import { toast } from './interaction.js?v=121';
-import { backupScreen, cleanup } from './backup.js?v=121';
-import { projectScreen, globalSearch } from './projects.js?v=121';
-import { calendarScreen, upcomingEvents } from './calendar.js?v=121';
-import { checklistScreen, listCount } from './checklist.js?v=121';
-import { memoScreen, memoCount } from './memo.js?v=121';
-import { openDB, read, write, defaults, stores } from './database.js?v=121';
+import { toast, choose } from './interaction.js?v=122';
+import { backupScreen, cleanup } from './backup.js?v=122';
+import { projectScreen, globalSearch } from './projects.js?v=122';
+import { calendarScreen, upcomingEvents } from './calendar.js?v=122';
+import { checklistScreen, listCount } from './checklist.js?v=122';
+import { memoScreen, memoCount } from './memo.js?v=122';
+import { openDB, read, write, defaults, stores } from './database.js?v=122';
 const $ = s => document.querySelector(s),
   main = $('#main'),
   media = matchMedia('(prefers-color-scheme: dark)');
@@ -94,6 +94,14 @@ function select(key, options) {
   s.onchange = () => change(key, typeof prefs[key] === 'number' ? Number(s.value) : s.value);
   return s;
 }
+let editWidgets=false;
+function getRows(store){
+  return new Promise((resolve,reject)=>{
+    const request=db.transaction(store).objectStore(store).getAll();
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+}
 async function showRecent(root) {
   const get = s => new Promise((ok, no) => {
     const r = db.transaction(s).objectStore(s).getAll();
@@ -119,6 +127,7 @@ async function showRecent(root) {
   }
 }
 function render() {
+  if(route()!=='settings') editWidgets=false;
   const r = route(),
     targetId = location.hash.slice(1).split('/')[1] || null;
   const open = (type, id) => go(type + '/' + id);
@@ -220,7 +229,7 @@ function render() {
         grid.append(a);
       }
     });
-    main.append(grid, el('p', 'DAYBOX · v1.2.1', 'small home-version'));
+    main.append(grid, el('p', 'DAYBOX · v1.2.2', 'small home-version'));
     showRecent(main);
   } else if (r === 'memos') {
     const host = el('div', undefined, 'module-host');
@@ -254,44 +263,66 @@ function render() {
       ja: '無制限'
     }[prefs.language]]))), setting(t('backup'), select('backupDays', [7, 14, 30, 0].map(n => [n, String(n)]))));
     main.append(c);
-    const w = card(t('widgets'), '');
-    for (const k of [...prefs.widgets, ...defaults.widgets.filter(k => !prefs.widgets.includes(k))]) {
-      const check = el('input');
-      check.type = 'checkbox';
-      check.checked = prefs.widgets.includes(k);
-      check.onchange = () => change('widgets', check.checked ? [...prefs.widgets, k] : prefs.widgets.filter(x => x !== k));
-      const line = setting(t(k), check);
-      if (check.checked) {
-        for (const [delta, mark] of [[-1, '↑'], [1, '↓']]) {
-          const b = button(mark, () => {
-            const a = [...prefs.widgets],
-              i = a.indexOf(k),
-              j = i + delta;
-            if (j >= 0 && j < a.length) {
-              [a[i], a[j]] = [a[j], a[i]];
-              change('widgets', a);
-            }
+    const tr=(ko,en,ja)=>({ko,en,ja})[prefs.language];
+    const w=el('section',undefined,'card widget-settings');
+    const heading=el('div',undefined,'widget-settings-heading');
+    const edit=button(editWidgets?tr('완료','Done','完了'):tr('순서 편집','Reorder','並べ替え'),()=>{
+      editWidgets=!editWidgets;
+      render();
+    });
+    edit.setAttribute('aria-pressed',String(editWidgets));
+    heading.append(el('h2',t('widgets')),edit);
+    w.append(heading);
+    const keys=editWidgets?prefs.widgets:[...prefs.widgets,...defaults.widgets.filter(k=>!prefs.widgets.includes(k))];
+    for(const k of keys){
+      const row=el('div',undefined,'widget-setting-row');
+      row.dataset.kind=k;
+      if(editWidgets){
+        const controls=el('div',undefined,'widget-moves');
+        const pos=prefs.widgets.indexOf(k);
+        for(const [delta,arrow] of [[-1,'↑'],[1,'↓']]){
+          const move=button(arrow,()=>{
+            const order=prefs.widgets.slice();
+            [order[pos],order[pos+delta]]=[order[pos+delta],order[pos]];
+            change('widgets',order);
           });
-          line.append(b);
+          move.disabled=pos+delta<0||pos+delta>=keys.length;
+          move.setAttribute('aria-label',t(k)+' '+(delta<0?tr('위로','up','上へ'):tr('아래로','down','下へ')));
+          controls.append(move);
+        }
+        const line=el('div',undefined,'setting');line.append(el('span',t(k)),controls);row.append(line);
+      }else{
+        const toggle=el('input');
+        toggle.type='checkbox';toggle.checked=prefs.widgets.includes(k);
+        toggle.setAttribute('role','switch');
+        toggle.onchange=()=>change('widgets',toggle.checked?[...prefs.widgets,k]:prefs.widgets.filter(x=>x!==k));
+        row.append(setting(t(k),toggle));
+        if(toggle.checked && k!=='events'){
+          const allLabel={lists:tr('전체 리스트','All lists','すべてのリスト'),memos:tr('전체 메모','All notes','すべてのメモ'),projects:tr('전체 프로젝트','All projects','すべてのプロジェクト')}[k];
+          const prefix=tr('연결 대상','Destination','リンク先');
+          const id=prefs.widgetTargets?.[k]?.trim()||'';
+          const name=x=>x.title||x.name||x.content?.slice(0,40)||x.id;
+          const target=button('',async()=>{
+            try{
+              const [records,folders]=await Promise.all([getRows(k),getRows('folders')]);
+              const folderNames=new Map(folders.map(f=>[f.id,f.name]));
+              const options=[['',allLabel],...records.filter(x=>!x.deletedAt).map(x=>[x.id,name(x)+(k==='projects'?'':' · '+(folderNames.get(x.folderId)||tr('미분류','Unfiled','未分類')))])];
+              const selection=await choose(t(k)+' · '+prefix,options.map(([key,label])=>[key,(key===id?'✓ ':'')+label]));
+              if(selection!==null) change('widgetTargets',{...prefs.widgetTargets,[k]:selection});
+            }catch(err){status(err.message,true)}
+          });
+          target.className='widget-target';
+          const value=el('strong',allLabel);target.append(el('span',prefix),value,el('span','›'));
+          row.append(target);
+          if(id)read(db,k,id).then(x=>{
+            if(x&&!x.deletedAt)value.textContent=name(x);
+            else row.append(el('small',x?tr('연결한 자료가 휴지통에 있습니다.','The linked item is in Trash.','リンク先はゴミ箱にあります。'):tr('연결한 자료가 삭제되었습니다.','The linked item was deleted.','リンク先が削除されました。')));
+          }).catch(err=>status(err.message,true));
         }
       }
-      w.append(line);
-      if (k !== 'events') {
-        const s = el('select');
-        s.append(new Option('— ' + t(k), ' '));
-        const r = db.transaction(k).objectStore(k).getAll();
-        r.onsuccess = () => {
-          for (const x of r.result.filter(x => !x.deletedAt)) s.append(new Option(x.title || x.name || x.content?.slice(0, 40) || x.id, x.id));
-          s.value = prefs.widgetTargets?.[k] || ' ';
-        };
-        s.onchange = () => change('widgetTargets', {
-          ...prefs.widgetTargets,
-          [k]: s.value
-        });
-        w.append(s);
-      }
+      w.append(row);
     }
-    main.append(w, card(t('database'), db ? `DAYBOX_DB · v${db.version} · ${db.objectStoreNames.length}/${stores.length}` : 'Unavailable'), card(t('recent'), String(prefs.recentLimit)), card(t('version'), 'v1.2.1 · UNIFIED EXPERIENCE'));
+    main.append(w, card(t('database'), db ? `DAYBOX_DB · v${db.version} · ${db.objectStoreNames.length}/${stores.length}` : 'Unavailable'), card(t('recent'), String(prefs.recentLimit)), card(t('version'), 'v1.2.2 · UNIFIED EXPERIENCE'));
     backupScreen(main, db, prefs);
   } else {
     main.append(card(t(r), r === 'search' ? t('searchHint') : r === 'projects' ? t('projectHint') : t('soon'), 'empty'), button(t('back'), () => go('home')));

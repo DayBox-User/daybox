@@ -1,10 +1,10 @@
-import { trashAction } from './backup.js?v=121';
-import { dec, mul, plus, negate, fmt, decimal, rateFor, totals, unpaid } from './money.js?v=121';
-import { rateFields } from './rates.js?v=121';
-import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=121';
-import { folderOrdering } from './folder-order.js?v=121';
-import { touchRecent } from './database.js?v=121';
-import { linkProject } from './projects.js?v=121';
+import { trashAction } from './backup.js?v=122';
+import { dec, mul, plus, negate, fmt, decimal, rateFor, totals, unpaid } from './money.js?v=122';
+import { rateFields } from './rates.js?v=122';
+import { askConfirm, askPrompt, showAlert, choose, folderMenu, toast } from './interaction.js?v=122';
+import { folderOrdering } from './folder-order.js?v=122';
+import { touchRecent } from './database.js?v=122';
+import { linkProject } from './projects.js?v=122';
 const rawMoney = v => String(v ?? '').replaceAll(',', '');
 const groupedMoney = v => rawMoney(v).replace(/^(-?)(\d+)(.*)$/, (_, sign, whole, rest) => sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + rest);
 function moneyInput(v = '') {
@@ -47,6 +47,8 @@ export async function listCount(db) {
   return (await all(db, 'lists')).filter(x => !x.deletedAt).length;
 }
 export async function checklistScreen(root, db, prefs, targetId = null) {
+  const tr=(ko,en,ja)=>({ko,en,ja})[prefs.language];
+  const partial=tr('부분 합계','Subtotal','小計');
   const L = (words[prefs.language] || words.ko).split('|');
   const e = (tag, text, cls) => {
     const x = document.createElement(tag);
@@ -384,7 +386,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
           if (!grouped) c.append(e('small', folders.find(f => f.id === l.folderId)?.name || T[3]));
           if (l.calculationEnabled) {
             const r = totals(l, a);
-            c.append(e('p', fmt(r.sum, l.baseCurrency) + (r.missing.size ? ' · ' + C[6] : '')));
+            c.append(e('p', (r.missing.size?partial+' · ':'')+fmt(r.sum,l.baseCurrency)));
           }
           c.append(e('small', typeOptions.find(x => x[0] === l.type)?.[1] || L[3]));
           c.append(e('p', `${n}/${a.length} · ${a.length ? Math.round(n / a.length * 100) : 0}%`));
@@ -585,6 +587,45 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     }, 'primary'), b(L[20], draw));
     root.append(c);
   }
+  function quickEntry(list, money=false, flush=()=>Promise.resolve()){
+    const wrap=row(), form=row(), name=input(), qty=input('1','number'), price=moneyInput();
+    wrap.classList.add('reference-add');
+    form.classList.add('list-quick');
+    name.placeholder=L[9];name.setAttribute('aria-label',L[1]);
+    qty.min='0';qty.step='any';qty.className='quick-qty';qty.setAttribute('aria-label',L[10]);
+    price.placeholder=L[11];price.setAttribute('aria-label',L[11]);
+    const add=b(L[34],async()=>{
+      if(!name.value.trim()){name.required=true;name.focus();name.reportValidity();return}
+      if(quantityEnabled(list)&&!validNumber(qty,false))return;
+      if(money&&!validNumber(price,true))return;
+      await flush();
+      await tx(db,[['listItems',{id:id(),listId:list.id,name:name.value.trim(),
+        quantity:quantityEnabled(list)?qty.value:'1',unitPrice:money?rawMoney(price.value):'',
+        currency:list.baseCurrency||prefs.currency,completed:false,createdAt:now(),updatedAt:now(),deletedAt:null}]]);
+      await refresh();toast(L[38]);
+    },'primary');
+    const inputs=[name,...(quantityEnabled(list)?[qty]:[]),...(money?[price]:[])];
+    form.append(...inputs,add);
+    for(const field of inputs)field.onkeydown=ev=>{
+      if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();add.click()}
+    };
+    wrap.append(form,b(L[9]+' +',()=>itemEditor(list,null)));
+    return wrap;
+  }
+  function validNumber(control,signed,focus=true){
+    const valid=(signed?/^-?\d+(?:\.\d+)?$/:/^\d+(?:\.\d+)?$/).test(rawMoney(control.value));
+    let hint=control.parentElement?.querySelector('[data-error-for="'+control.dataset.feedbackId+'"]');
+    if(!valid&&!hint){
+      control.dataset.feedbackId=id();hint=e('small','','field-feedback');
+      hint.dataset.errorFor=control.dataset.feedbackId;hint.setAttribute('role','alert');
+      control.after(hint);
+      control.addEventListener('input',()=>validNumber(control,signed,false));
+    }
+    if(hint)hint.textContent=valid?'':signed?tr('금액을 숫자로 입력해 주세요.','Enter a numeric amount.','金額を数値で入力してください。'):tr('수량을 0 이상의 숫자로 입력해 주세요.','Enter a nonnegative quantity.','数量には0以上の数値を入力してください。');
+    control.setAttribute('aria-invalid',String(!valid));
+    if(!valid&&focus)control.focus();
+    return valid;
+  }
   function detail(l) {
     touchRecent(db, "lists", l.id);
     root.classList.add("detail-view");
@@ -658,37 +699,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       detailEditing = !detailEditing;
       draw();
     }, 'edit-mode'));
-    const quick = row(),
-      name = input(),
-      quickQty = input('1', 'number');
-    quickQty.min = '0';
-    quickQty.step = 'any';
-    quickQty.className = 'quick-qty';
-    quickQty.setAttribute('aria-label', L[10]);
-    name.placeholder = L[9];
-    const add = async () => {
-      if (!name.value.trim() || !quickQty.reportValidity()) return;
-      await tx(db, [['listItems', {
-        id: id(),
-        listId: l.id,
-        name: name.value.trim(),
-        quantity: quickQty.value || '1',
-        unitPrice: '',
-        currency: prefs.currency,
-        completed: false,
-        createdAt: now(),
-        updatedAt: now(),
-        deletedAt: null
-      }]]);
-      await refresh();
-    };
-    quick.append(name, ...(quantityEnabled(l) ? [quickQty] : []), b(L[34], add, 'primary'));
-    name.onkeydown = ev => {
-      if (ev.key === 'Enter') quick.lastChild.click();
-    };
-    const addPanel = row();
-    addPanel.append(quick, b(L[9] + ' +', () => itemEditor(l, null)));
-    addPanel.classList.add('reference-add');
+    const addPanel=quickEntry(l);
     const group = (arr, host) => {
       for (const x of arr) {
         const c = box(),
@@ -846,7 +857,9 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     window.scrollTo(0, 0);
     const c = box(),
       name = input(x?.name),
-      qty = input(x?.quantity, 'number'),
+      qty = input(x?.quantity ?? '1', 'number'),
+      price=moneyInput(x?.unitPrice),
+      currency=select(prefs.currencies.map(k=>[k,k]),x?.currency||l.baseCurrency),
       note = e('textarea'),
       due = input(x?.dueDate, 'date'),
       priority = select(['normal', 'high', 'low'].map((k, i) => [k, L[16 + i]]), x?.priority || 'normal'),
@@ -861,8 +874,9 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     let removed = new Set();
     const pair = e('div', undefined, 'pair-fields');
     pair.append(...(quantityEnabled(l) ? [field(L[10], qty)] : []));
+    if(l.calculationEnabled)pair.append(field(L[11],price));
     c.classList.add('reference-editor');
-    c.append(e('h2', x ? x.name : L[9]), field(L[1], name), pair, field(L[14], due), field(L[15], priority), field(L[13], note), field(L[33], link));
+    c.append(e('h2', x ? x.name : L[9]), field(L[1], name), pair, ...(l.calculationEnabled?[field(L[12],currency)]:[]), field(L[14], due), field(L[15], priority), field(L[13], note), field(L[33], link));
     if (x?.link) {
       const a = e('a', x.link);
       a.href = x.link;
@@ -890,6 +904,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         name.reportValidity();
         return;
       }
+      if(l.calculationEnabled&&!validNumber(price,true))return;
       if (quantityEnabled(l) && !qty.checkValidity()) {
         qty.reportValidity();
         return;
@@ -907,8 +922,8 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         listId: l.id,
         name: name.value.trim(),
         quantity: quantityEnabled(l) ? qty.value : x?.quantity || '1',
-        unitPrice: x?.unitPrice ?? '',
-        currency: x?.currency || l.baseCurrency,
+        unitPrice: l.calculationEnabled?rawMoney(price.value):x?.unitPrice??'',
+        currency: l.calculationEnabled?currency.value:x?.currency||l.baseCurrency,
         note: note.value,
         dueDate: due.value,
         priority: priority.value,
@@ -941,7 +956,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         }]);
       }
       await tx(db, ops);
-      await refresh();
+      await refresh();toast(L[38]);
     };
     c.append(b(L[20], draw), ...(x ? [b(L[21], async () => {
       if (await askConfirm(L[41])) {
@@ -1019,27 +1034,32 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     };
     head.append(qrow);
     detailSwitch(head, l, () => pending);
-    if (result.missing.size) head.append(e('p', C[6] + ': ' + [...result.missing].join(', '), 'error'));
+    
     root.append(head);
     const panel = box();
     panel.classList.add('inline-panel');
     panel.classList.toggle('editing', detailEditing);
     const edit = b(detailEditing ? L[43] : {
-      ko: '직접 편집',
-      en: 'Edit amounts',
-      ja: '直接編集'
+      ko: '순서 편집',
+      en: 'Edit order',
+      ja: '並べ替え'
     }[prefs.language], async () => {
+      if(detailEditing){
+        for(const field of panel.querySelectorAll('.inline-row input[data-numeric]')){
+          if(!validNumber(field,field.dataset.numeric==='price'))return;
+        }
+      }
       await pending;
       detailEditing = !detailEditing;
       panel.classList.toggle('editing', detailEditing);
       edit.textContent = detailEditing ? L[43] : {
-        ko: '직접 편집',
-        en: 'Edit amounts',
-        ja: '直接編集'
+        ko: '순서 편집',
+        en: 'Edit order',
+        ja: '並べ替え'
       }[prefs.language];
     });
     edit.classList.add('edit-mode');
-    root.append(edit, panel);
+    const toolbar=row();toolbar.classList.add('calc-actions');toolbar.append(edit);root.append(toolbar,panel);
     const live = a;
     let pending = Promise.resolve();
     const persist = (store, value) => {
@@ -1052,12 +1072,14 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     const recalc = () => {
       const r = totals(l, live);
       result = r;
-      totalCard.children[0].textContent = remainingLabel + (r.missing.size ? ' · ' + C[6] : '');
+      totalCard.children[0].textContent = remainingLabel + (r.missing.size ? ' · ' + partial : '');
       totalCard.children[1].textContent = fmt(unpaid(r), l.baseCurrency);
       totalCard.children[2].textContent = C[8] + ': ' + fmt(r.paid, l.baseCurrency);
-      totalCard.children[3].textContent = C[2] + ': ' + fmt(r.sum, l.baseCurrency);
+      totalCard.children[3].textContent = (r.missing.size ? partial : C[2]) + ': ' + fmt(r.sum, l.baseCurrency);
       bottom.lastChild.textContent = fmt(unpaid(r), l.baseCurrency);
-      warning.textContent = r.missing.size ? C[6] + ': ' + [...r.missing].join(', ') : '';
+      const omitted=live.filter(item=>r.missing.has(item.currency||l.baseCurrency)).length;
+      warning.textContent=r.missing.size?[...r.missing].join(', ')+' · '+C[6]+' · '+tr(omitted+'개 항목 제외',omitted+' excluded',omitted+'件を除外'):'';
+      bottom.firstChild.textContent=remainingLabel+(r.missing.size?' · '+partial:'');
       const rem = plus(dec(l.budget || '0'), negate(r.sum));
       remaining.textContent = l.budget && !r.missing.size ? (rem[0] < 0n ? C[9] : C[3]) + ': ' + fmt(rem, l.baseCurrency) : '—';
       const ratio = l.budget && !r.missing.size && Number(l.budget) > 0 ? Number(decimal(r.sum, 8)) / Number(l.budget) * 100 : 0;
@@ -1086,9 +1108,14 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     stats.classList.add('budget-stats');
     stats.append(usage, remaining);
     budgetBox.append(field(C[1] + ' (' + l.baseCurrency + ')', budget), stats, meter, warning);
-    root.insertBefore(budgetBox, edit);
+    root.insertBefore(budgetBox, toolbar);
+    const budgetError=e('small','','field-feedback');
+    budgetError.setAttribute('aria-live','polite');budget.after(budgetError);
     budget.oninput = () => {
-      if (!budget.value || /^\d+(?:\.\d+)?$/.test(budget.value)) {
+      const valid=!budget.validity.badInput&&(!budget.value||/^\d+(?:\.\d+)?$/.test(budget.value));
+      budgetError.textContent=valid?'':tr('예산은 0 이상의 숫자로 입력해 주세요.','Enter a nonnegative budget.','予算は0以上の数値で入力してください。');
+      budget.setAttribute('aria-invalid',String(!valid));
+      if (valid) {
         l.budget = budget.value;
         recalc();
         persist('lists', l);
@@ -1098,8 +1125,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       await pending;
       rateEditor(l);
     });
-    fx.className = 'fx-panel';
-    root.insertBefore(fx, edit);
+    fx.className='rate-action';toolbar.append(fx);
     const columns = e('div', undefined, 'inline-columns');
     columns.append(e('span', ''), e('span', L[1]), e('span', L[11]), ...(quantityEnabled(l) ? [e('span', L[10])] : []), e('span', ''), e('span', ''));
     panel.classList.toggle('has-qty', quantityEnabled(l));
@@ -1108,14 +1134,14 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       const r = e('div', undefined, 'inline-row'),
         check = input('', 'checkbox'),
         name = input(x.name),
-        amount = moneyInput(x.unitPrice),
+        amount = moneyInput(x.unitPrice||'0'),
         qty = input(x.quantity || '1', 'number');
       check.checked = !!x.completed;
       r.classList.toggle('completed', check.checked);
       amount.step = qty.step = 'any';
       qty.min = '0';
-      const label = b(x.name, () => moneyItemEditor(l, x), 'read-name');
-      name.ondblclick = () => moneyItemEditor(l, x);
+      const label = b(x.name, () => itemEditor(l, x), 'read-name');
+      name.ondblclick = () => itemEditor(l, x);
       const out = e('span', undefined, 'read-amount');
       out.dataset.output = x.id;
       const remove = b('×', async () => {
@@ -1146,59 +1172,18 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       };
       name.className = amount.className = qty.className = 'inline-input';
       name.setAttribute('aria-label', L[1]);
+      amount.dataset.numeric='price';qty.dataset.numeric='quantity';
       amount.setAttribute('aria-label', L[11]);
       qty.setAttribute('aria-label', L[10]);
-      const detailButton = b('⋯', () => moneyItemEditor(l, x), 'inline-detail');
+      const detailButton = b('⋯', () => itemEditor(l, x), 'inline-detail');
       r.append(check, label, out, name, amount, ...(quantityEnabled(l) ? [qty] : []), remove, detailButton);
       panel.append(r, orderControls('listItems', live, x, () => pending));
     }
     const bottom = row();
     bottom.classList.add('bottom-total');
     bottom.append(e('strong', remainingLabel), e('strong'));
-    const quick = e('div', undefined, 'calc-quick'),
-      qn = input(),
-      qa = moneyInput();
-    qn.placeholder = L[1];
-    qa.placeholder = L[11];
-    qn.required = qa.required = true;
-    qa.step = 'any';
-    qn.setAttribute('aria-label', L[1]);
-    qa.setAttribute('aria-label', L[11]);
-    const addQuick = async () => {
-      if (!qn.value.trim()) {
-        qn.reportValidity();
-        qn.focus();
-        return;
-      }
-      if (!qa.reportValidity() || !/^-?\d+(?:\.\d+)?$/.test(rawMoney(qa.value))) return;
-      await pending;
-      await tx(db, [['listItems', {
-        id: id(),
-        listId: l.id,
-        name: qn.value.trim(),
-        unitPrice: rawMoney(qa.value),
-        quantity: '1',
-        currency: l.baseCurrency,
-        completed: false,
-        createdAt: now(),
-        updatedAt: now(),
-        deletedAt: null
-      }]]);
-      await refresh();
-    };
-    const qb = b(L[34], addQuick, 'primary');
-    quick.append(qn, qa, qb);
-    for (const f of [qn, qa]) f.onkeydown = ev => {
-      if (ev.key === 'Enter') {
-        ev.preventDefault();
-        qb.click();
-      }
-    };
-    panel.append(quick, b('+ ' + ({
-      ko: '상세 항목',
-      en: 'Detailed item',
-      ja: '詳細項目'
-    }[prefs.language] || L[9]), () => moneyItemEditor(l, null), 'inline-add'), bottom);
+    panel.append(bottom);
+    root.append(quickEntry(l,true,()=>pending));
     recalc();
     const tools = box();
     tools.classList.add('check-tools');
@@ -1288,128 +1273,9 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         rateDate: date.value,
         updatedAt: now()
       }]]);
-      await refresh();
+      await refresh();toast(L[38]);
     }, 'primary'));
     root.append(card);
-  }
-  function moneyItemEditor(l, x) {
-    detailEditing = false;
-    cardEditing = false;
-    root.replaceChildren();
-    root.classList.remove("detail-view");
-    root.classList.add("editor-view");
-    window.scrollTo(0, 0);
-    const c = box(),
-      name = input(x?.name),
-      qty = input(x?.quantity, 'number'),
-      price = moneyInput(x?.unitPrice),
-      currency = select(prefs.currencies.map(k => [k, k]), x?.currency || l.baseCurrency),
-      note = e('textarea'),
-      due = input(x?.dueDate, 'date'),
-      priority = select(['normal', 'high', 'low'].map((k, i) => [k, L[16 + i]]), x?.priority || 'normal'),
-      link = input(x?.link),
-      file = input('', 'file'),
-      original = input('', 'checkbox');
-    qty.min = '0';
-    price.required = true;
-    qty.step = price.step = 'any';
-    note.value = x?.note || '';
-    file.accept = 'image/*';
-    file.multiple = true;
-    let removed = new Set();
-    c.append(field(L[1], name), ...(quantityEnabled(l) ? [field(L[10], qty)] : []), field(L[11], price), field(L[12], currency), field(L[13], note), field({
-      ko: '날짜',
-      en: 'Date',
-      ja: '日付'
-    }[prefs.language], due), field(L[15], priority), field(L[33], link));
-    if (x?.link) {
-      const a = e('a', x.link);
-      a.href = x.link;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      c.append(a);
-    }
-    c.append(field(L[32], original), field(L[31], file));
-    for (const p of photos.filter(p => p.ownerId === x?.id)) {
-      const r = row(),
-        img = e('img');
-      img.className = 'memo-photo';
-      const u = URL.createObjectURL(p.blob);
-      img.onload = img.onerror = () => URL.revokeObjectURL(u);
-      img.src = u;
-      r.append(img, b(L[21], () => {
-        removed.add(p.id);
-        r.remove();
-      }));
-      c.append(r);
-    }
-    const save = async () => {
-      if (!name.value.trim()) {
-        name.required = true;
-        name.reportValidity();
-        return;
-      }
-      if (!qty.checkValidity() || !price.checkValidity() || !/^-?\d+(?:\.\d+)?$/.test(rawMoney(price.value)) || qty.value && !/^\d+(?:\.\d+)?$/.test(qty.value)) {
-        qty.reportValidity();
-        price.reportValidity();
-        return;
-      }
-      let url = link.value.trim();
-      if (url) {
-        if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
-        const u = new URL(url);
-        if (!['http:', 'https:'].includes(u.protocol) || !u.hostname.includes('.') || u.username || u.password) throw Error(L[33]);
-        url = u.href;
-      }
-      const y = {
-        ...x,
-        id: x?.id || id(),
-        listId: l.id,
-        name: name.value.trim(),
-        quantity: quantityEnabled(l) ? qty.value : x?.quantity || '',
-        unitPrice: rawMoney(price.value),
-        currency: currency.value,
-        note: note.value,
-        dueDate: due.value,
-        priority: priority.value,
-        link: url,
-        completed: x?.completed || false,
-        createdAt: x?.createdAt || now(),
-        updatedAt: now(),
-        deletedAt: null
-      };
-      const ops = [['listItems', y], ...[...removed].map(k => ['attachments', k, true])];
-      for (const f of file.files) {
-        let blob = f;
-        if (!original.checked) {
-          const img = await createImageBitmap(f),
-            scale = Math.min(1, 1600 / Math.max(img.width, img.height)),
-            canvas = e('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          img.close();
-          blob = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', .8));
-          if (!blob) throw Error('Image conversion failed');
-        }
-        ops.push(['attachments', {
-          id: id(),
-          ownerId: y.id,
-          blob,
-          name: f.name,
-          updatedAt: now()
-        }]);
-      }
-      await tx(db, ops);
-      await refresh();
-    };
-    c.append(b(L[20], draw), ...(x ? [b(L[21], async () => {
-      if (await askConfirm(L[41])) {
-        await tx(db, trash('listItems', x));
-        await refresh();
-      }
-    })] : []), b(L[19], save, 'primary'));
-    root.append(c);
   }
   draw();
 }
