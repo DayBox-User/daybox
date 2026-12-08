@@ -1,3 +1,5 @@
+이 파일은 이전 배포 당시의 기록입니다. v1.2.0 결과는 TEST_REPORT.md에 있습니다.
+
 # STEP 15 검증 기록
 Node 문법 검사 및 10개 단언 통과: 반복 일정, 취소, 주간 막대, 종일 ICS 종료일, 이동 예외, 환율/음수/체크 합계, 사진 바이트 왕복, 15개 저장 영역 검증, 중복 ID 거부.
 Chromium 실제 실행 시 localhost 접근이 ERR_BLOCKED_BY_ADMINISTRATOR로 차단됨. 화면/IndexedDB 실제 복원/서비스 워커/기기 호환성 미검증.

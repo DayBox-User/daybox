@@ -1,10 +1,7 @@
-# DAYBOX v1.0.0
-1. 기존 앱에서 전체 JSON 백업을 다운로드하고 보관합니다.
-2. Live Server를 종료하고 ZIP을 기존 폴더에 덮어씁니다. 기존 주소와 포트를 유지합니다.
-3. Live Server를 재실행하고 버전을 확인합니다. 이전 화면이 남으면 DAYBOX 탭을 모두 닫고 다시 엽니다. 사이트 데이터는 삭제하지 마세요.
-4. 실제 기기 테스트는 HTTPS 배포 후 진행합니다. LAN HTTP에서는 서비스 워커 등 일부 기능이 제한됩니다.
-백업은 암호화되지 않으며 복원은 전체 교체입니다. 자동 동기화는 지원하지 않습니다. 알림은 ICS를 기본 캘린더에 가져온 후 해당 앱에서 처리합니다.
+# DAYBOX v1.2.0 UNIFIED EXPERIENCE
 
-## GitHub Pages 배포
-공개 저장소에 압축을 푼 앱 소스만 업로드합니다. Settings > Pages > Deploy from a branch > main / (root) > Save. 개인 백업 JSON은 업로드하지 않습니다. 배포 URL은 기존 localhost와 별도 저장 영역이므로 백업 파일로 복원합니다.
+당신의 하루를 한곳에.
 
+빌드 단계가 없는 HTML·CSS·JavaScript PWA입니다. 배포 루트의 index.html을 HTTPS 또는 localhost의 HTTP 서버에서 여세요. PC에서 Python이 설치된 경우 압축을 푼 루트에서 `python -m http.server 8000`을 실행한 뒤 http://localhost:8000/ 에서 확인할 수 있습니다.
+
+사용 안내는 USER_GUIDE.md, 배포는 PC_GITHUB_UPDATE.md, 백업 호환성과 롤백 주의사항은 MIGRATION.md를 참고하세요. 실행한 검증은 TEST_REPORT.md에, 사용자 실기기 절차는 DEVICE_CHECKLIST.md에 기록했습니다.

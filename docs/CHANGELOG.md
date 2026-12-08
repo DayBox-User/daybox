@@ -1,3 +1,18 @@
+# DAYBOX 변경사항
+
+## v1.2.0 UNIFIED EXPERIENCE · 2026-12-08
+
+- 하단 메뉴를 홈·일정·메모·리스트·프로젝트·설정으로 구성했습니다. 통합 리스트에서 일반 체크리스트와 계산형 리스트를 함께 관리합니다.
+- 새 리스트는 계산 OFF로 시작합니다. 생성·편집·상세 화면에서 계산을 전환할 수 있습니다. 계산 기능과 수량 사용은 개별 설정입니다.
+- 기존 일반 리스트와 계산 자료를 ID 단위로 이전합니다. 동명 폴더, 즐겨찾기, 프로젝트 및 최근 자료 연결을 보존합니다.
+- 1,000원당 외화 수량을 입력하고 1,000원·10,000원·100,000원 미리보기를 확인한 뒤 적용합니다. 외화 기준 리스트와 기존 환율을 지원합니다.
+- 금액·환율을 정수와 분수로 계산해 합계가 나온 뒤 통화 자릿수에 맞게 표시합니다.
+- 기존 형식 1 전체 백업의 복원과 새 형식 2 백업의 재복원을 지원합니다. 오프라인 앱 캐시를 v1.2.0으로 갱신했습니다.
+
+## v1.1.2 — Premium Interaction
+- Shared asynchronous confirmation, input, error and choice dialogs; folder management sheet; themed existing dialogs; status and folder-order toast.
+- No database schema changes.
+
 ## v1.1.1 — Premium Refinement
 - Compact home, project count, monochrome recent links, localized upcoming date and D-day, mobile navigation spacing.
 

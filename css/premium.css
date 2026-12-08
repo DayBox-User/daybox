@@ -55,3 +55,24 @@ html #main[data-page=home] .intro h1{font-family:Georgia,'Times New Roman',serif
 #main[data-page=home] .recent-card{padding:14px;margin:16px 0 0}#main[data-page=home] .recent-link{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--ink);text-decoration:none;min-height:44px;font-size:14px}#main[data-page=home] .recent-link:after{content:'›';color:var(--muted);font-size:20px;flex:none}
 #main[data-page=home] .home-version{margin:16px 0 0;font-size:11px;letter-spacing:.04em}
 @media(max-width:1049px){header{padding-block:5px}#nav{padding-top:3px;padding-bottom:calc(3px + env(safe-area-inset-bottom))}#nav a{min-height:44px;padding:3px 0}#nav svg{width:21px;height:21px;margin-bottom:2px}html #main[data-page=home]{padding-bottom:calc(72px + env(safe-area-inset-bottom))}}
+
+/* v1.1.2 interaction */
+:is(.day-dialog,.memo-delete-dialog,.project-dialog){box-sizing:border-box;width:min(420px,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 48px);overflow:auto;margin:auto;padding:24px;border:1px solid #e5e2dc;border-radius:12px;background:#f7f6f2;color:#202020;box-shadow:0 16px 60px #0002;animation:day-dialog-in .2s ease-out;}
+:is(.day-dialog,.memo-delete-dialog,.project-dialog)::backdrop{background:#0006;backdrop-filter:blur(6px)}
+.day-dialog-brand{display:block;font-size:10px;letter-spacing:.24em;color:#777570;margin-bottom:12px}.day-dialog h2{font-size:21px;line-height:1.4;margin:0 0 14px;overflow-wrap:anywhere}.day-dialog p{font-size:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 20px}.day-dialog input{width:100%;box-sizing:border-box;font-size:16px;min-height:48px;margin:0 0 20px;border-radius:4px}.day-dialog-actions{display:flex;gap:8px}.day-dialog-actions button{flex:1;min-height:48px;border-radius:4px;white-space:normal;font-size:14px}.day-dialog-actions .primary{background:#222;color:white;border-color:#222}.day-options{flex-direction:column}.day-options button{text-align:left;padding:12px}.day-sheet{position:fixed;inset:auto 0 0;margin:0 auto;width:min(100%,480px);border-radius:16px 16px 0 0;padding-bottom:calc(24px + env(safe-area-inset-bottom));}.day-sheet:before{content:'';display:block;width:30px;height:4px;border-radius:4px;background:#aaa;margin:0 auto 18px}.day-sheet .day-options button:last-child{text-align:center}.day-sheet .day-options button:nth-last-child(2){color:#a33b3b}.memo-delete-dialog button,.project-dialog button{min-height:44px;border-radius:4px;white-space:normal}.day-toast#status{position:fixed;z-index:1000;left:50%;right:auto;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:12px 18px;background:#222;color:#fff;border-radius:8px;box-shadow:0 6px 24px #0003;font-size:14px;pointer-events:none;animation:day-dialog-in .2s ease-out}
+[data-theme=dark] :is(.day-dialog,.memo-delete-dialog,.project-dialog){background:#242424;color:#f2f0eb;border-color:#363636}[data-theme=dark] .day-dialog-brand{color:#a6a39e}[data-theme=dark] .day-dialog-actions .primary{background:#f2f0eb;color:#202020;border-color:#f2f0eb}[data-theme=dark] .day-sheet .day-options button:nth-last-child(2){color:#f0a3a3}[data-theme=dark] .day-toast#status{background:#f2f0eb;color:#202020}
+@keyframes day-dialog-in{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}@media(prefers-reduced-motion:reduce){:is(.day-dialog,.memo-delete-dialog,.project-dialog,.day-toast){animation:none}}
+
+/* The six mobile destinations share the available width. */
+@media(max-width:1049px){
+  #nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+  #nav a{min-width:0;font-size:clamp(9px,2.7vw,12px)}
+}
+.memo-field[hidden]{display:none!important}
+.fx-panel{min-height:44px}
+@media(min-width:1050px){
+  body{padding-left:0}
+  #nav{inset:auto 0 0;width:auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:5px max(20px,calc((100vw - 950px)/2));border:0;border-top:1px solid var(--line)}
+  #nav a{flex-direction:column;justify-content:center;gap:3px;min-height:44px;padding:4px}
+  #status{left:50%;bottom:68px}
+}
