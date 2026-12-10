@@ -1,10 +1,11 @@
-import { toast, choose } from './interaction.js?v=123r1';
-import { backupScreen, cleanup } from './backup.js?v=123r1';
-import { projectScreen, globalSearch } from './projects.js?v=123r1';
-import { calendarScreen, upcomingEvents } from './calendar.js?v=123r1';
-import { checklistScreen, listCount } from './checklist.js?v=123r1';
-import { memoScreen, memoCount } from './memo.js?v=123r1';
-import { openDB, read, write, defaults, stores } from './database.js?v=123r1';
+import {tr as local,action,deadlines,dueRow,today,summary} from './workspace.js?v=130';
+import { toast, choose } from './interaction.js?v=130';
+import { backupScreen, cleanup } from './backup.js?v=130';
+import { projectScreen, globalSearch } from './projects.js?v=130';
+import { calendarScreen, upcomingEvents } from './calendar.js?v=130';
+import { checklistScreen, listCount } from './checklist.js?v=130';
+import { memoScreen, memoCount } from './memo.js?v=130';
+import { openDB, read, write, defaults, stores } from './database.js?v=130';
 const $ = s => document.querySelector(s),
   main = $('#main'),
   media = matchMedia('(prefers-color-scheme: dark)');
@@ -158,6 +159,19 @@ function render() {
     intro.append(el('p', new Intl.DateTimeFormat(prefs.language, {
       dateStyle: 'full'
     }).format(new Date()), 'date-line'), heading, el('p', t('slogan'), 'slogan'));
+    const quick=action('＋ '+local('빠른 작성','Quick add','すぐに追加'),async()=>{
+      const kind=await choose(local('빠른 작성','Quick add','すぐに追加'),[
+        ['events',t('events')],['memos',t('memos')],['lists',local('새 리스트','New list','新規リスト')],
+        ['item',local('리스트에 항목 추가','Add a list item','項目を追加')]]);
+      if(!kind)return;
+      if(kind!=='item')return go(kind+'//new');
+      const lists=(await getRows('lists')).filter(x=>!x.deletedAt);
+      if(!lists.length)return go('lists//new');
+      const target=await choose(t('lists'),lists.map(l=>[l.id,l.name]));
+      if(!target)return;
+      history.pushState({quick:true},'','#lists/'+target);render();
+    },'primary home-create');
+    intro.append(quick);
     main.append(intro);
     const grid = el('div', undefined, 'grid');
     const counts = {
@@ -170,7 +184,7 @@ function render() {
       })
     };
     for (const k of prefs.widgets) {
-      const c = el('a', undefined, 'card home-widget ' + (k === 'events' ? 'hero wide' : 'count-widget'));
+      const c = el(k==='events'?'section':'a', undefined, 'card home-widget ' + (k === 'events' ? 'hero wide' : 'count-widget'));
       c.dataset.widget = k;
       c.href = '#' + k;
       const top = el('div', undefined, 'widget-top');
@@ -184,15 +198,27 @@ function render() {
       if (k === 'events') {
         const rows = el('div', t('empty'), 'upcoming-rows');
         c.append(rows);
+        const calendar=el('a',t('events')+' ↗');calendar.href='#events';arrow.replaceWith(calendar);
+        title.textContent=local('오늘과 다가오는 일정','Today & upcoming','今日と今後の予定');
+        const tasks=el('div',undefined,'home-tasks');c.append(tasks);
+        const loadDue=async()=>{
+          const due=(await deadlines(db)).filter(x=>x.dueDate<=today());
+          tasks.replaceChildren();
+          if(!due.length)return;
+          tasks.append(el('strong',local('오늘까지 할 일','Due by today','今日までのタスク')+' · '+due.length));
+          const more=el('details');more.append(el('summary',local('더 보기','More','もっと見る')+' · '+(due.length-3)));
+          due.forEach((x,i)=>(i<3?tasks:more).append(dueRow(db,x,()=>{if(c.isConnected)render()})));
+          if(due.length>3)tasks.append(more);
+        };
+        loadDue().catch(e=>status(e.message,true));
         upcomingEvents(db, prefs).then(items => {
-          title.textContent = t('upcoming') + ' · ' + items.length;
           if (!items.length) return;
           rows.replaceChildren();
           for (const e of items) {
             const d = new Date(e.startDate + 'T00:00:00');
             const today = new Date();
             const delta = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
-            const row = el('div', undefined, 'upcoming-row'),
+            const row = el('a', undefined, 'upcoming-row'),
               date = el('div', undefined, 'upcoming-date'),
               detail = el('div', undefined, 'upcoming-detail');
             date.append(el('span', new Intl.DateTimeFormat(prefs.language, {
@@ -204,12 +230,13 @@ function render() {
               month: 'short',
               day: 'numeric'
             }).format(d) + ' · ' + (delta === 0 ? 'D-DAY' : delta > 0 ? 'D-' + delta : 'D+' + Math.abs(delta))));
+            row.href='#events/'+(e.seriesId||e.id)+'/'+(e.occurrence||e.startDate);
             row.append(date, detail);
             rows.append(row);
           }
         }).catch(e => status(e.message, true));
       } else {
-        const value = el('p', '—', 'widget-count');
+        const value = el('div', '—', 'widget-count');
         c.append(value);
         const updateCard = async () => {
           const target = prefs.widgetTargets?.[k];
@@ -227,9 +254,8 @@ function render() {
             value.textContent = ({ko:'완료',en:'Done',ja:'完了'})[prefs.language] + ' · ' + items.filter(i => i.completed).length + '/' + items.length;
           }
           if (k === 'projects') {
-            const links = (await getRows('relations')).filter(r => r.sourceId === target && r.sourceType === 'projects');
-            const activeLinks = await Promise.all(links.filter(r=>['lists','memos','events'].includes(r.targetType)).map(r=>read(db,r.targetType,r.targetId)));
-            value.textContent = {ko:'연결 자료',en:'Linked items',ja:'関連資料'}[prefs.language] + ' · ' + activeLinks.filter(x=>x&&!x.deletedAt).length;
+            value.className='compact-project';
+            await summary(db,record,value,true);
           }
         };
         updateCard().catch(err=>status(err.message,true));
@@ -243,11 +269,11 @@ function render() {
           en: 'Full backup recommended',
           ja: '全体バックアップをおすすめします'
         }[prefs.language], 'card home-widget backup-widget');
-        a.href = '#settings';
+        a.href = '#settings/backup';
         grid.append(a);
       }
     });
-    main.append(grid, el('p', 'DAYBOX · v1.2.3-r1', 'small home-version'));
+    main.append(grid, el('p', 'DAYBOX · v1.3.0', 'small home-version'));
     showRecent(main);
   } else if (r === 'memos') {
     const host = el('div', undefined, 'module-host');
@@ -283,10 +309,7 @@ function render() {
     main.append(c);
     const tr=(ko,en,ja)=>({ko,en,ja})[prefs.language];
     const w=el('section',undefined,'card widget-settings');
-    const heading=el('div',undefined,'widget-settings-heading');
-    heading.append(el('h2',t('widgets')));
-    w.append(heading);
-    const keys=[...new Set([...(prefs.widgetOrder||prefs.widgets),...defaults.widgets])].filter(k=>defaults.widgets.includes(k));
+    const keys=[...new Set([...(Array.isArray(prefs.widgetOrder)?prefs.widgetOrder:prefs.widgets),...defaults.widgets])].filter(k=>defaults.widgets.includes(k));
     for(const k of keys){
       const row=el('div',undefined,'widget-setting-row');
       row.dataset.kind=k;
@@ -319,8 +342,26 @@ function render() {
       }
       w.append(row);
     }
-    main.append(w, card(t('database'), db ? `DAYBOX_DB · v${db.version} · ${db.objectStoreNames.length}/${stores.length}` : 'Unavailable'), card(t('recent'), String(prefs.recentLimit)), card(t('version'), 'v1.2.3-r1 · UNIFIED EXPERIENCE'));
-    backupScreen(main, db, prefs);
+    const group=(label,...children)=>{
+      const section=el('details',undefined,'settings-section');
+      section.append(el('summary',label),...children);main.append(section);return section;
+    };
+    
+    const [languageRow,themeRow,limitRow,periodRow,backupRow]=[...c.children];
+    c.remove();
+    group(local('일반','General','一般'),languageRow).open=true;
+    group(local('화면 및 테마','Appearance','外観'),themeRow);
+    group(t('widgets'),limitRow,periodRow,w);
+    const currency=select('currency',prefs.currencies.map(code=>[code,code]));
+    group(local('통화 및 환율','Currency & rates','通貨とレート'),
+      setting(local('새 리스트 기본 통화','Default currency','既定の通貨'),currency),
+      el('p',local('계산 리스트의 환율 설정에서 은행 고시 단위로 입력합니다.','Set bank quotes in each calculation list.','各リストの為替設定で銀行公示単位のレートを入力します。')));
+    const data=group(local('데이터 관리','Data management','データ管理'),backupRow);
+    const backup=group(local('백업 및 복원','Backup & restore','バックアップと復元'));
+    group(local('앱 정보','About','アプリ情報'), card(t('database'), db ? `DAYBOX_DB · v${db.version} · ${db.objectStoreNames.length}/${stores.length}` : 'Unavailable'), card(t('recent'), String(prefs.recentLimit)), card(t('version'), 'v1.3.0 · PREMIUM INTEGRATION'));
+    backupScreen(backup, db, prefs);
+    if(location.hash==='#settings/backup')backup.open=true;
+    data.append(backup.lastElementChild);
   } else {
     main.append(card(t(r), r === 'search' ? t('searchHint') : r === 'projects' ? t('projectHint') : t('soon'), 'empty'), button(t('back'), () => go('home')));
   }

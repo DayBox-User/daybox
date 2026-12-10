@@ -9,7 +9,7 @@ import webbrowser
 
 parser = argparse.ArgumentParser()
 parser.add_argument('original', type=Path, help='Directory containing v1.1.2 index.html')
-parser.add_argument('--previous', action='store_true', help='Test a direct v1.2.3 update instead of the legacy database migration')
+parser.add_argument('--previous', action='store_true', help='Test a direct v1.2.3 R1 update instead of the legacy database migration')
 args = parser.parse_args()
 release = Path(__file__).resolve().parents[1]
 original = args.original.resolve()

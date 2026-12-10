@@ -1,10 +1,13 @@
-import { trashAction } from './backup.js?v=123r1';
-import { dec, mul, plus, negate, fmt, decimal, rateFor, totals, unpaid } from './money.js?v=123r1';
-import { rateFields } from './rates.js?v=123r1';
-import { askConfirm, askPrompt, showAlert, choose, folderMenu, toast } from './interaction.js?v=123r1';
-import { folderOrdering } from './folder-order.js?v=123r1';
-import { touchRecent } from './database.js?v=123r1';
-import { linkProject } from './projects.js?v=123r1';
+import {saveTemplate,useTemplate,batch,multi,paymentFields} from './list-tools.js?v=130';
+import {spending,today} from './workspace.js?v=130';
+const drafts=new Map();
+import { trashAction } from './backup.js?v=130';
+import { dec, mul, plus, negate, fmt, decimal, rateFor, totals, unpaid } from './money.js?v=130';
+import { rateFields } from './rates.js?v=130';
+import { askConfirm, askPrompt, showAlert, choose, folderMenu, toast } from './interaction.js?v=130';
+import { folderOrdering } from './folder-order.js?v=130';
+import { touchRecent } from './database.js?v=130';
+import { linkProject } from './projects.js?v=130';
 const rawMoney = v => String(v ?? '').replaceAll(',', '');
 const groupedMoney = v => rawMoney(v).replace(/^(-?)(\d+)(.*)$/, (_, sign, whole, rest) => sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + rest);
 function moneyInput(v = '') {
@@ -110,9 +113,9 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     ja: ['基準通貨', '予算', '合計', '残り予算', '為替設定', '適用日', '未設定レート', '金額 × 数量', '支払済み', '予算超過', '外貨1単位あたりの基準通貨額を入力してください。']
   }[prefs.language];
   const remainingLabel = {
-    ko: '미완료 항목 금액',
-    en: 'Incomplete items',
-    ja: '未完了項目の金額'
+    ko: '미결제 예정액',
+    en: 'Unpaid estimate',
+    ja: '未払予定額'
   }[prefs.language];
   const Q = {
     ko: ['수량 사용', '수량을 끄면 금액만 합산합니다. 기존 수량은 보존됩니다.', '미결제 금액'],
@@ -129,9 +132,9 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
   let cardEditing = false,
     detailEditing = false;
   const editLabel = {
-    ko: '편집',
-    en: 'Edit',
-    ja: '編集'
+    ko: '순서 편집',
+    en: 'Edit order',
+    ja: '並べ替え'
   }[prefs.language];
   let filter = 'all',
     query = '',
@@ -139,9 +142,11 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     folder = undefined,
     layout = localStorage.getItem('daybox-list-layout') || localStorage.getItem('daybox-calc-layout') || 'all';
   let lists, items, photos, favs, folders;
+  let noteIds=new Set();
   const load = async () => {
     [lists, items, photos, favs, folders] = await Promise.all(['lists', 'listItems', 'attachments', 'favorites', 'folders'].map(s => all(db, s)));
     folders = folders.filter(f => f.kind === 'checklist' && !f.deletedAt);
+    if(lists.some(l=>l.sourceMemo))noteIds=new Set((await all(db,'memos')).filter(n=>!n.deletedAt).map(n=>n.id));
   };
   await load();
   const active = l => items.filter(x => x.listId === l.id && !x.deletedAt).sort(orderCompare);
@@ -225,7 +230,9 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     const bar = row();
     bar.className = 'list-library-bar';
     const create=b('＋',async()=>{
-      const kind=await choose(tr('새로 만들기','Create','新規作成'),[['list',L[0]],['folder',T[2]]]);
+      const kind=await choose(tr('새로 만들기','Create','新規作成'),[['list',L[0]],['folder',T[2]],['template',tr('템플릿 사용','Use template','テンプレートを使用')],['stats',tr('월별 지출','Monthly spending','月別支出')]]);
+      if(kind==='stats')return spending(db);
+      if(kind==='template')return useTemplate(db,folder,async key=>{current=key;await refresh()});
       if(kind==='list'){listEditor(null);return}
       if(kind!=='folder')return;
       const name = await askPrompt(T[2]);
@@ -282,6 +289,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     }, 'folder-order-toggle'));
     const grid = e('div', undefined, 'memo-library');
     root.append(grid);
+    root.append(b(tr('월별 지출','Monthly spending','月別支出'),()=>spending(db),'monthly'));
     const show = () => {
       grid.replaceChildren();
       const grouped = filter === 'all' && layout === 'folder' && !query;
@@ -387,17 +395,19 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
           }, 'memo-open');
           c.className = 'memo-item memo-tappable';
           c.append(open);
-          if (!grouped) c.append(e('small', folders.find(f => f.id === l.folderId)?.name || T[3]));
+          const meta=[!grouped&&(folders.find(f=>f.id===l.folderId)?.name||T[3]),l.type&&l.type!=='general'&&typeOptions.find(x=>x[0]===l.type)?.[1]].filter(Boolean);
+          if(meta.length)c.append(e('small',meta.join(' · ')));
           if (l.calculationEnabled) {
             const r = totals(l, a);
             c.append(e('p', (r.missing.size?partial+' · ':'')+fmt(r.sum,l.baseCurrency)));
           }
-          c.append(e('small', typeOptions.find(x => x[0] === l.type)?.[1] || L[3]));
+
           c.append(e('p', `${n}/${a.length} · ${a.length ? Math.round(n / a.length * 100) : 0}%`));
           const p = e('progress');
           p.max = a.length || 1;
           p.value = n;
-          c.append(p, e('small', new Date(l.updatedAt).toLocaleString(prefs.language)));
+          c.append(p);
+          if(Number.isFinite(Date.parse(l.updatedAt)))c.append(e('small',new Date(l.updatedAt).toLocaleDateString(prefs.language)));
           c.onclick = ev => {
             if (!cardEditing && !ev.target.closest('button,a')) open.click();
           };
@@ -513,6 +523,14 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         name.reportValidity();
         return;
       }
+      if(l&&mode.control.checked&&base.value===l.baseCurrency&&l.quantityEnabled!==useQty.checked){
+        const before=fmt(totals(l,active(l)).sum,l.baseCurrency);
+        const after=fmt(totals({...l,quantityEnabled:useQty.checked},active(l)).sum,l.baseCurrency);
+        if(before!==after&&!await askConfirm(Q[0]+' · '+C[2]+'\n'+before+' → '+after))return;
+      }
+      if(l && mode.control.checked && base.value!==l.baseCurrency && items.some(x=>x.listId===l.id&&x.payment)){
+        return showAlert(tr('확정 결제가 있는 리스트는 기준 통화를 유지해 주세요.','Keep the base currency for confirmed payments.','確定済みの支払いがあるため基準通貨を変更できません。'));
+      }
       if (l && mode.control.checked && base.value !== l.baseCurrency && !(await askConfirm({
         ko: '기준 통화를 변경하면 기존 환율이 초기화되며 예산 숫자는 유지됩니다. 계속할까요?',
         en: 'Changing the base currency resets exchange rates and keeps the budget number. Continue?',
@@ -593,6 +611,23 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
   }
   function quickEntry(list, money=false, flush=()=>Promise.resolve()){
     const wrap=row(), form=row(), name=input(), qty=input('1','number'), price=moneyInput();
+    const draft=drafts.get(list.id)||{};
+    name.value=draft.name||'';
+    qty.value=draft.qty??'1';
+    price.value=draft.price||'';
+    const codes=[...new Set([list.baseCurrency,...prefs.currencies])];
+    const currency=select(codes.map(c=>[c,c]),draft.currency||list.baseCurrency);
+    currency.setAttribute('aria-label',L[12]);
+    currency.className='quick-currency';
+    const remember=()=>drafts.set(list.id,{name:name.value,qty:qty.value,price:price.value,currency:currency.value});
+    form.addEventListener('input',remember);
+    form.addEventListener('change',remember);
+    name.onpaste=event=>{
+      const text=event.clipboardData?.getData('text/plain');
+      if(text?.trim().includes('\n')){
+        event.preventDefault();batch(db,list,active(list),refresh,text);
+      }
+    };
     wrap.classList.add('reference-add');
     form.classList.add('list-quick');
     name.placeholder=L[9];name.setAttribute('aria-label',L[1]);
@@ -605,28 +640,34 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       await flush();
       await tx(db,[['listItems',{id:id(),listId:list.id,name:name.value.trim(),
         quantity:quantityEnabled(list)?qty.value:'1',unitPrice:money?rawMoney(price.value):'',
-        currency:list.baseCurrency||prefs.currency,completed:false,createdAt:now(),updatedAt:now(),deletedAt:null}]]);
-      await refresh();toast(L[38]);root.querySelector('.list-quick input')?.focus({preventScroll:true});
+        currency:money?currency.value:list.baseCurrency,paid:false,completed:false,createdAt:now(),updatedAt:now(),deletedAt:null}]]);
+      drafts.delete(list.id);await refresh();toast(L[38]);root.querySelector('.list-quick input')?.focus({preventScroll:true});
     },'primary');
     const inputs=[name,...(quantityEnabled(list)?[qty]:[]),...(money?[price]:[])];
     form.append(name);
     if(quantityEnabled(list)) form.append(field(L[10],qty));
-    if(money) form.append(field(L[11],price));
+    if(money)form.append(field(L[11],price),currency);
     form.append(add);
     if(money){
       const subtotal=e('output');
       const update=()=>{
         const units=quantityEnabled(list)?qty.value:'1', cost=rawMoney(price.value);
         subtotal.textContent=/^\d+(?:\.\d+)?$/.test(units)&&/^-?\d+(?:\.\d+)?$/.test(cost)
-          ? tr('항목 합계','Item total','項目合計')+' · '+fmt(mul(dec(units),dec(cost)),list.baseCurrency) : '';
+          ? tr('항목 합계','Item total','項目合計')+' · '+fmt(mul(dec(units),dec(cost)),currency.value) : '';
+        if(subtotal.textContent&&currency.value!==list.baseCurrency){
+          const rate=rateFor(list,currency.value);
+          subtotal.textContent+=' · '+(rate?fmt(mul(mul(dec(units),dec(cost)),rate),list.baseCurrency):C[6]);
+        }
       };
       form.addEventListener('input',update);
-      form.append(subtotal);
+      form.append(subtotal);update();
     }
     for(const field of inputs)field.onkeydown=ev=>{
       if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();add.click()}
     };
-    wrap.append(form,b(tr('상세 입력','More details','詳細入力'),()=>itemEditor(list,null)));
+    wrap.append(form,b(tr('상세 입력','More details','詳細入力'),async()=>{remember();await flush();itemEditor(list,null)}),
+      b(tr('여러 줄 추가','Add lines','複数行追加'),async()=>{await flush();batch(db,list,active(list),refresh)},'batch-add'));
+    if(active(list).length)wrap.append(b(tr('선택','Select','選択'),async()=>{await flush();multi(db,list,active(list),refresh,trash)},'select-many'));
     return wrap;
   }
   function validNumber(control,signed,focus=true){
@@ -697,6 +738,11 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       toggle.disabled = true;
       try {
         const fresh = (await all(db, 'lists')).find(x => x.id === l.id);
+        const previous=fmt(totals(fresh,a).sum,l.baseCurrency);
+        const next=fmt(totals({...fresh,quantityEnabled:toggle.checked},a).sum,l.baseCurrency);
+        if(previous!==next&&!await askConfirm(Q[0]+' · '+C[2]+'\n'+previous+' → '+next)){
+          toggle.checked=!toggle.checked;return;
+        }
         await tx(db, [['lists', {
           ...fresh,
           quantityEnabled: toggle.checked,
@@ -718,11 +764,14 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     }, 'edit-mode'));
     const addPanel=quickEntry(l);
     const group = (arr, host) => {
+      let priorGroup;
       for (const x of arr) {
+        if(x.group&&x.group!==priorGroup)host.append(e('h3',x.group,'section-group'));
+        priorGroup=x.group;
         const c = box(),
           r = row(),
           check = input('', 'checkbox');
-        c.classList.add("line-item");
+        c.dataset.item=x.id; c.classList.add("line-item");
         check.checked = !!x.completed;
         check.setAttribute('aria-label', x.name);
         check.onchange = async () => {
@@ -730,7 +779,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
           try {
             await tx(db, [['listItems', {
               ...x,
-              completed: check.checked,
+              paid:x.paid??!!x.completed,completed: check.checked,
               updatedAt: now()
             }]]);
             await refresh();
@@ -798,6 +847,12 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     tools.classList.add('check-tools');
     tools.hidden = true;
     bar.append(tools);
+    tools.append(b(tr('템플릿 저장','Save template','テンプレートを保存'),()=>saveTemplate(db,l,a),'save-template'),
+      b(tr('월별 지출','Monthly spending','月別支出'),()=>spending(db,[l.id]),'monthly'));
+    if(noteIds.has(l.sourceMemo)){
+      const source=e('a',tr('원본 메모','Original note','元のメモ'),'source-note');
+      source.href='#memos/'+l.sourceMemo;head.append(source);
+    }
     tools.append(b({
       ko: '프로젝트 연결',
       en: 'Link project',
@@ -810,7 +865,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       if (await askConfirm(L[41])) {
         if (a.length) await tx(db, a.map(x => ['listItems', {
           ...x,
-          completed: false,
+          paid:x.paid??!!x.completed,completed: false,
           updatedAt: now()
         }]));
         await refresh();
@@ -831,13 +886,14 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
           createdAt: now(),
           updatedAt: now()
         };
+      delete copy.sourceMemo;
       const ops = [['lists', copy]];
       for (const x of a) {
         const y = {
           ...x,
           id: id(),
           listId: copy.id,
-          completed: keep && x.completed
+          payment:null,paid:false,completed: keep && x.completed
         };
         ops.push(['listItems', y], ...photos.filter(p => p.ownerId === x.id).map(p => ['attachments', {
           ...p,
@@ -874,11 +930,12 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     root.classList.remove("detail-view");
     root.classList.add("editor-view");
     window.scrollTo(0, 0);
+    const draft=x?{}:drafts.get(l.id)||{};
     const c = box(),
-      name = input(x?.name),
-      qty = input(x?.quantity ?? '1', 'number'),
-      price=moneyInput(x?.unitPrice),
-      currency=select(prefs.currencies.map(k=>[k,k]),x?.currency||l.baseCurrency),
+      name = input(x?.name??draft.name),
+      qty = input(x?.quantity ?? draft.qty ?? '1', 'number'),
+      price=moneyInput(x?.unitPrice??draft.price),
+      currency=select([...new Set([l.baseCurrency,x?.currency,...prefs.currencies].filter(Boolean))].map(k=>[k,k]),x?.currency||draft.currency||l.baseCurrency),
       note = e('textarea'),
       due = input(x?.dueDate, 'date'),
       priority = select(['normal', 'high', 'low'].map((k, i) => [k, L[16 + i]]), x?.priority || 'normal'),
@@ -896,6 +953,10 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     if(l.calculationEnabled)pair.append(field(L[11],price));
     c.classList.add('reference-editor');
     c.append(e('h2', x ? x.name : L[9]), field(L[1], name), pair, ...(l.calculationEnabled?[field(L[12],currency)]:[]), field(L[14], due), field(L[15], priority), field(L[13], note), field(L[33], link));
+    const groupName=input(x?.group);
+    c.append(field(tr('그룹','Group','グループ'),groupName));
+    const payment=l.calculationEnabled?paymentFields(l,x,price,qty,currency):null;
+    if(payment)c.append(payment.section);
     if (x?.link) {
       const a = e('a', x.link);
       a.href = x.link;
@@ -923,7 +984,8 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         name.reportValidity();
         return;
       }
-      if(l.calculationEnabled&&!validNumber(price,true))return;
+      if(l.calculationEnabled&&price.value&&!validNumber(price,true))return;
+      if(quantityEnabled(l)&&!validNumber(qty,false))return;
       if (quantityEnabled(l) && !qty.checkValidity()) {
         qty.reportValidity();
         return;
@@ -943,6 +1005,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         quantity: quantityEnabled(l) ? qty.value : x?.quantity || '1',
         unitPrice: l.calculationEnabled?rawMoney(price.value):x?.unitPrice??'',
         currency: l.calculationEnabled?currency.value:x?.currency||l.baseCurrency,
+        group:groupName.value.trim(),
         note: note.value,
         dueDate: due.value,
         priority: priority.value,
@@ -952,6 +1015,8 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         updatedAt: now(),
         deletedAt: null
       };
+      if(payment&&!await payment.apply(y))return;
+      if(!payment)y.paid=x?.paid??!!x?.completed;
       const ops = [['listItems', y], ...[...removed].map(k => ['attachments', k, true])];
       for (const f of file.files) {
         let blob = f;
@@ -975,6 +1040,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         }]);
       }
       await tx(db, ops);
+      if(!x)drafts.delete(l.id);
       await refresh();toast(L[38]);
     };
     c.append(b(L[20], draw), ...(x ? [b(L[21], async () => {
@@ -1038,6 +1104,10 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       try {
         const enabled = toggle.checked;
         await pending;
+        const before=totals(l,a),after=totals({...l,quantityEnabled:enabled},a);
+        if(fmt(before.sum,l.baseCurrency)!==fmt(after.sum,l.baseCurrency)&&!await askConfirm(Q[0]+' · '+C[2]+'\n'+fmt(before.sum,l.baseCurrency)+' → '+fmt(after.sum,l.baseCurrency))){
+          toggle.checked=!enabled;return;
+        }
         const fresh = (await all(db, 'lists')).find(x => x.id === l.id);
         if (!fresh) throw Error(L[39]);
         await tx(db, [['lists', {
@@ -1098,6 +1168,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         if (out) {
           const c = x.currency || l.baseCurrency;
           const v = mul(dec(x.unitPrice || '0'), dec(quantityEnabled(l) ? x.quantity || '1' : '1'));
+          if(x.payment){out.textContent='✓ '+fmt(dec(x.payment.amount),x.payment.currency);continue}
           out.textContent = fmt(v, c) + (c !== l.baseCurrency && rateFor(l, c) ? ' · ' + fmt(mul(v, rateFor(l, c)), l.baseCurrency) : '');
         }
       }
@@ -1141,8 +1212,12 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     columns.append(e('span', ''), e('span', L[1]), e('span', L[11]), ...(quantityEnabled(l) ? [e('span', L[10])] : []), e('span', ''), e('span', ''));
     panel.classList.toggle('has-qty', quantityEnabled(l));
     panel.append(columns);
+    let priorGroup;
     for (const x of live) {
+      if(x.group&&x.group!==priorGroup)panel.append(e('h3',x.group,'section-group'));
+      priorGroup=x.group;
       const r=e('div',undefined,'inline-row');
+      r.dataset.item=x.id;
       const check=input('','checkbox');
       check.checked=!!x.completed;
       check.disabled=detailEditing;
@@ -1150,6 +1225,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       const hit=e('label',undefined,'check-hit');hit.append(check);
       r.classList.toggle('completed',check.checked);
       check.onchange=()=>{
+        x.paid??=!!x.completed;
         x.completed=check.checked;
         r.classList.toggle('completed',check.checked);
         recalc();
@@ -1159,8 +1235,26 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       label.disabled=detailEditing;
       const out=e('span',undefined,'read-amount');
       out.dataset.output=x.id;
-      r.append(hit,label,out);
+      const text=e('div',undefined,'item-title');
+      text.append(label);
+      const meta=[x.dueDate,x.payment?tr('결제 확정','Confirmed','支払確定'):(x.paid??x.completed)?C[8]:''].filter(Boolean);
+      if(meta.length)text.append(e('small',meta.join(' · ')));
+      r.append(hit,text,out);
       panel.append(r, orderControls('listItems', live, x, () => pending));
+    }
+    let fold;
+    if(a.some(x=>x.completed)){
+      fold=b(l.hideChecked?tr('완료 항목 보기','Show completed','完了を表示'):tr('완료 항목 접기','Hide completed','完了を隠す'),async()=>{
+        await pending;
+        await tx(db,[['lists',{...l,hideChecked:!l.hideChecked,updatedAt:now()}]]);
+        await refresh();
+      },'fold-complete');
+
+      if(!detailEditing&&l.hideChecked){
+        for(const row of panel.querySelectorAll('.inline-row.completed'))row.hidden=true;
+        const collapsed=b(tr('완료 항목 보기','Show completed','完了を表示')+' · '+n,()=>fold.click(),'fold-complete');
+        panel.append(collapsed);
+      }
     }
     const bottom = row();
     bottom.classList.add('bottom-total');
@@ -1172,6 +1266,13 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     tools.classList.add('check-tools');
     tools.hidden = true;
     bar.append(tools);
+    if(fold)tools.append(fold);
+    tools.append(b(tr('템플릿 저장','Save template','テンプレートを保存'),()=>saveTemplate(db,l,a),'save-template'),
+      b(tr('월별 지출','Monthly spending','月別支出'),()=>spending(db,[l.id]),'monthly'));
+    if(noteIds.has(l.sourceMemo)){
+      const source=e('a',tr('원본 메모','Original note','元のメモ'),'source-note');
+      source.href='#memos/'+l.sourceMemo;head.append(source);
+    }
     tools.append(b({
       ko: '프로젝트 연결',
       en: 'Link project',
@@ -1185,7 +1286,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         await pending;
         if (a.length) await tx(db, a.map(x => ['listItems', {
           ...x,
-          completed: false,
+          paid:x.paid??!!x.completed,completed: false,
           updatedAt: now()
         }]));
         await refresh();
@@ -1206,13 +1307,14 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
           createdAt: now(),
           updatedAt: now()
         };
+      delete copy.sourceMemo;
       const ops = [['lists', copy]];
       for (const x of a) {
         const y = {
           ...x,
           id: id(),
           listId: copy.id,
-          completed: keep && x.completed
+          payment:null,paid:false,completed: keep && x.completed
         };
         ops.push(['listItems', y], ...photos.filter(p => p.ownerId === x.id).map(p => ['attachments', {
           ...p,
@@ -1228,7 +1330,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     }));
     const text = () => [l.name, C[2] + ': ' + fmt(result.sum, l.baseCurrency), C[6] + ': ' + [...result.missing].join(', '), C[5] + ': ' + (l.rateDate || ''), ...a.map(x => `${x.completed ? '[x]' : '[ ]'} ${x.name} ${quantityEnabled(l) ? x.quantity || '1' : ''} ${x.unitPrice || ''} ${x.currency || ''} ${x.note || ''}`)].join('\n');
     const csv = v => '"' + String(v ?? '').replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"';
-    tools.append(b(L[35], () => download('\ufeff' + [[L[1], ...(quantityEnabled(l) ? [L[10]] : []), L[11], L[12], L[43], L[13], L[14], C[4], C[5], C[0]], ...a.map(x => [x.name, ...(quantityEnabled(l) ? [x.quantity || '1'] : []), x.unitPrice, x.currency, x.completed, x.note, x.dueDate, x.currency === l.baseCurrency ? '1' : rateFor(l, x.currency) ? decimal(rateFor(l, x.currency), 18) : '', l.rateDate || '', l.baseCurrency])].map(r => r.map(csv).join(',')).join('\r\n'), 'DAYBOX-calculation.csv', 'text/csv;charset=utf-8')), b(L[36], () => download(text(), 'DAYBOX-calculation.txt', 'text/plain;charset=utf-8')), b(L[37], () => navigator.clipboard.writeText(text())), b(L[21], async () => {
+    tools.append(b(L[35], () => download('\ufeff' + [[L[1], ...(quantityEnabled(l) ? [L[10]] : []), L[11], L[12], L[43], L[13], L[14], C[4], C[5], C[0],tr('확정 결제액','Confirmed payment','確定支払額'),tr('결제일','Payment date','支払日')], ...a.map(x => [x.name, ...(quantityEnabled(l) ? [x.quantity || '1'] : []), x.unitPrice, x.currency, x.completed, x.note, x.dueDate, x.currency === l.baseCurrency ? '1' : rateFor(l, x.currency) ? decimal(rateFor(l, x.currency), 18) : '', l.rateDate || '', l.baseCurrency,x.payment?.amount||'',x.payment?.date||''])].map(r => r.map(csv).join(',')).join('\r\n'), 'DAYBOX-calculation.csv', 'text/csv;charset=utf-8')), b(L[36], () => download(text(), 'DAYBOX-calculation.txt', 'text/plain;charset=utf-8')), b(L[37], () => navigator.clipboard.writeText(text())), b(L[21], async () => {
       if (await askConfirm(L[41])) {
         await tx(db, trash('lists', l));
         current = null;
@@ -1245,12 +1347,21 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
   function rateEditor(l, missing) {
     root.replaceChildren();
     const card = box(),
-      date = input(l.rateDate || now().slice(0, 10), 'date');
+      date = input(l.rateDate || today(), 'date');
     const editor = rateFields(l, prefs.currencies, prefs.language,active(l).map(x=>x.currency));
     card.append(e('h2', C[4]), field(C[5], date), editor.panel, b(L[20], draw), b(L[19], async () => {
       const edited = editor.apply();
       if (!edited) return;
       if (!date.value) throw Error(C[5]);
+      const old=totals(l,active(l)),next=totals(edited,active(l));
+      if(fmt(old.sum,l.baseCurrency)!==fmt(next.sum,l.baseCurrency)||old.missing.size!==next.missing.size){
+        const affected=active(l).filter(x=>!x.payment&&(x.paid??x.completed)&&x.currency!==l.baseCurrency);
+        const info=tr('환율 변경 · 예상 합계','Rate change · total','レート変更・合計')+'\n'+fmt(old.sum,l.baseCurrency)+' → '+fmt(next.sum,l.baseCurrency)
+          +'\n'+C[8]+' · '+fmt(old.paid,l.baseCurrency)+' → '+fmt(next.paid,l.baseCurrency)
+          +'\n'+tr('미확정 외화 결제','Unconfirmed foreign payments','未確定の外貨支払')+' '+affected.length
+          +(next.missing.size?'\n'+C[6]+' '+[...next.missing].join(', '):'');
+        if(!await askConfirm(info))return;
+      }
       await tx(db, [['lists', {
         ...edited,
         rateDate: date.value,
@@ -1261,5 +1372,16 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     root.append(card);
     if(missing)editor.focus(missing);
   }
+  if(location.hash==='#lists//new'){history.replaceState(null,'','#lists');listEditor(null);return}
   draw();
+  const itemId=location.hash.split('/')[2];
+  if(itemId && current){
+    const target=[...root.querySelectorAll('[data-item]')].find(x=>encodeURIComponent(x.dataset.item)===itemId);
+    if(target){
+      const fold=target.closest('details');if(fold)fold.open=true;
+      target.hidden=false;target.classList.add('found-item');
+      requestAnimationFrame(()=>target.scrollIntoView({block:'center'}));
+    }
+  }
+  if(history.state?.quick)root.querySelector('.list-quick input')?.focus();
 }

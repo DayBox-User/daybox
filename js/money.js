@@ -78,6 +78,12 @@ export function totals(list, items) {
     paid = dec('0');
   const missing = new Set();
   for (const item of items) {
+    if(item.payment && item.payment.currency===list.baseCurrency){
+      const fixed=dec(item.payment.amount);
+      paid=plus(paid,fixed);
+      sum=plus(sum,fixed);
+      continue;
+    }
     const currency = item.currency || list.baseCurrency,
       rate = rateFor(list, currency);
     if (!rate) {
@@ -87,7 +93,7 @@ export function totals(list, items) {
     const units = dec(list.quantityEnabled === false ? '1' : item.quantity || '1');
     const value = mul(mul(dec(item.unitPrice || '0'), units), rate);
     sum = plus(sum, value);
-    if (item.completed) paid = plus(paid, value);
+    if (item.paid ?? item.completed) paid = plus(paid, value);
   }
   return {
     sum,

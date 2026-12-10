@@ -1,6 +1,6 @@
-import { unify } from './migration.js?v=123r1';
-import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=123r1';
-import { stores, write } from './database.js?v=123r1';
+import { unify } from './migration.js?v=130';
+import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=130';
+import { stores, write } from './database.js?v=130';
 const keys = ['daybox-calc-layout', 'daybox-list-layout'];
 const req = r => new Promise((ok, no) => {
   r.onsuccess = () => ok(r.result);
@@ -66,6 +66,14 @@ export function validate(b) {
   const p = data.settings.find(x => x.id === 'preferences');
   if (!p || !['ko', 'en', 'ja'].includes(p.language) || !['system', 'light', 'dark'].includes(p.theme) || !Array.isArray(p.widgets) || p.widgets.some(x => !['events', 'memos', 'lists', 'calculations', 'projects'].includes(x))) throw Error('Invalid preferences');
   for (const a of data.attachments) if (a.blob !== undefined && !(a.blob instanceof Blob)) throw Error('Invalid photo');
+  const bases=new Map(data.lists.map(l=>[l.id,l.baseCurrency]));
+  for(const item of data.listItems){
+    const payment=item.payment;
+    if(payment&&(bases.get(item.listId)!==payment.currency||typeof payment.amount!=='string'||typeof payment.date!=='string'||!/^-?\d+(?:\.\d+)?$/.test(payment.amount)||!/^\d{4}-\d{2}-\d{2}$/.test(payment.date)||!/^[A-Z]{3}$/.test(payment.currency)))throw Error('Invalid payment');
+  }
+  for(const t of data.settings.filter(s=>s.id.startsWith('template:'))){
+    if(!Array.isArray(t.entries)||!t.options||!/^[A-Z]{3}$/.test(t.baseCurrency)||t.entries.some(entry=>typeof entry.name!=='string'))throw Error('Invalid template');
+  }
   return data;
 }
 export async function restore(db, data) {
@@ -174,11 +182,27 @@ export function backupScreen(root, db, prefs) {
     });
     msg.textContent = tr('백업 다운로드를 요청했습니다. 파일을 확인하세요.', 'Backup download requested. Check the file.', 'バックアップファイルを確認してください。');
   };
-  c.append(el('h2', tr('전체 백업 및 복원', 'Full backup & restore', '全体バックアップと復元')), el('p', tr('사진을 포함한 모든 자료를 하나의 JSON 파일에 저장합니다. 암호화되지 않으므로 안전하게 보관하세요.', 'All data and photos in one unencrypted JSON file. Keep it safe.', '写真を含む全データを暗号化されていないJSONに保存します。安全に保管してください。')), btn(tr('전체 백업 다운로드', 'Download full backup', '全体バックアップ'), backup), el('h3', tr('다른 기기에서 가져오기', 'Restore from another device', '他の端末から復元')), file, btn(tr('전체 복원', 'Restore all', '全体復元'), async () => {
-    if (!file.files[0]) throw Error(tr('파일을 선택하세요', 'Choose a file', 'ファイルを選択'));
-    const b = JSON.parse(await file.files[0].text()),
-      data = validate(b);
-    if (!(await askConfirm(tr('현재 모든 데이터가 교체됩니다. 먼저 현재 데이터의 백업 파일을 저장하고 확인하셨습니까?', 'All current data will be replaced. Have you saved and checked a backup of this device?', '現在の全データが置換されます。現在のバックアップを保存・確認しましたか？') + '\n' + stores.map(s => s + ': ' + data[s].length).join('\n')))) return;
+  const report=el('section');report.className='backup-report';
+  file.onchange=()=>{report.replaceChildren();msg.textContent=''};
+  async function inspect(){
+    report.replaceChildren();
+    if(!file.files[0])throw Error(tr('파일을 선택하세요','Choose a file','ファイルを選択'));
+    const b=JSON.parse(await file.files[0].text());
+    const data=unify(validate(b));
+    const current=await snapshot(db);
+    const labels={events:tr('일정','Events','予定'),memos:tr('메모','Notes','メモ'),lists:tr('리스트','Lists','リスト'),listItems:tr('항목','Items','項目'),projects:tr('프로젝트','Projects','プロジェクト'),attachments:tr('사진','Photos','写真'),trash:tr('휴지통','Trash','ゴミ箱')};
+    const lines=Object.entries(labels).map(([key,name])=>name+'  '+current[key].length+' → '+data[key].length);
+    const info=tr('현재 기기 → 백업 파일','Device → backup','端末 → バックアップ')+'\n'+lines.join('\n');
+    const date=b.createdAt?new Date(b.createdAt).toLocaleString(prefs.language):'—';
+    report.append(el('strong',tr('형식 확인 완료','Format verified','形式を確認しました')),el('small',date),el('p',info));
+    msg.textContent='';
+    return {b,data,info};
+  }
+  const verify=btn(tr('백업 파일 확인','Verify file','ファイル確認'),inspect);
+  verify.className='verify-backup';
+  c.append(el('h2', tr('전체 백업 및 복원', 'Full backup & restore', '全体バックアップと復元')), el('p', tr('사진을 포함한 모든 자료를 하나의 JSON 파일에 저장합니다. 암호화되지 않으므로 안전하게 보관하세요.', 'All data and photos in one unencrypted JSON file. Keep it safe.', '写真を含む全データを暗号化されていないJSONに保存します。安全に保管してください。')), btn(tr('전체 백업 다운로드', 'Download full backup', '全体バックアップ'), backup), el('h3', tr('다른 기기에서 가져오기', 'Restore from another device', '他の端末から復元')), file, verify,report,btn(tr('전체 복원','Restore all','全体復元'),async()=>{
+    const {b,data,info}=await inspect();
+    if(!await askConfirm(tr('현재 자료 전체를 교체할까요?','Replace all current data?','現在のデータを置き換えますか？')+'\n'+info))return;
     await restore(db, data);
     for (const k of keys) {
       try {
