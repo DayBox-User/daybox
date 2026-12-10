@@ -30,7 +30,7 @@ const one=sel=>D().querySelector(sel);
 const btn=text=>[...D().querySelectorAll('button')].find(b=>b.textContent===text);
 const route=async hash=>{frame.contentWindow.location.hash=hash;await delay(100)};
 await wait(()=>one('.calc-total'));check(D().querySelectorAll('#nav a').length===6,'nav');check(one('.calc-total').textContent.includes('KRW 2,000'),'legacy sum');
-const {openDB}=await import('/daybox/js/database.js?v=122'),newDB=await openDB(),bk=await import('/daybox/js/backup.js?v=122');
+const {openDB}=await import('/daybox/js/database.js?v=123r1'),newDB=await openDB(),bk=await import('/daybox/js/backup.js?v=123r1');
 const snap=async()=>(await bk.makeBackup(newDB)).data;const upgraded=await snap();
 check(upgraded.lists.length===3&&!upgraded.calculations.length&&upgraded.listItems[0].listId==='calc','unification');
 check(same(upgraded.attachments,legacy.data.attachments)&&upgraded.listItems[0].link==='https://example.org','photo/link');check(upgraded.folders.length===2&&upgraded.folders.every(f=>f.kind==='checklist'&&f.name==='여행'),'folders');
@@ -58,15 +58,17 @@ const jpy=field('JPY');jpy.value='950.25';jpy.oninput();check(!jpy.parentElement
 await wait(()=>one('.calc-total')?.textContent.includes('KRW 1,996'));await log('PASS decimal quote preview and commit');
 await route('projects/p');btn('리스트 · Tokyo').click();await wait(()=>one('.calc-total'));await route('search');
 let search=one('input[type=search]');search.value='Ticket';search.oninput();btn('리스트 · Tokyo').click();await wait(()=>one('.calc-total'));
+one('.origin-back').click();await wait(()=>one('input[type=search]')?.value==='Ticket');check(btn('리스트 · Tokyo'),'restored search');
+search=one('input[type=search]');search.value='Trip';search.oninput();btn('프로젝트 · Trip').click();await wait(()=>btn('리스트 · Tokyo'));btn('리스트 · Tokyo').click();await wait(()=>one('.calc-total'));one('.origin-back').click();await wait(()=>btn('리스트 · Tokyo'));
 await route('home');await wait(()=>one('.recent-link[href="#lists/calc"]'));check(one('.count-widget[href="#lists/calc"]'),'home target');
 await log('PASS project link, child search, recent and home card');
-await route('lists');btn('새 리스트').click();await delay(25);check(!mode().checked,'new list default');mode().click();let name=one('input[type=text]');name.value='USD trip';const base=[...D().querySelectorAll('label')].find(l=>l.firstChild.textContent==='기준 통화').querySelector('select');base.value='USD';btn('리스트 항목 작성').click();await wait(()=>one('.calc-total'));btn('환율 설정').click();await delay(25);for(const [c,v] of [['USD','1400'],['JPY','980']]){field(c).value=v;field(c).oninput()}btn('저장 및 완료').click();await wait(()=>one('.calc-total'));
-const m=await import('/daybox/js/money.js?v=122'),usd=(await snap()).lists.find(x=>x.name==='USD trip');
+await route('lists');one('.list-library-bar button').click();await wait(()=>btn('새 리스트'));btn('새 리스트').click();await delay(25);check(!mode().checked,'new list default');mode().click();let name=one('input[type=text]');name.value='USD trip';const base=[...D().querySelectorAll('label')].find(l=>l.firstChild.textContent==='기준 통화').querySelector('select');base.value='USD';btn('리스트 항목 작성').click();await wait(()=>one('.calc-total'));btn('환율 설정').click();await delay(25);for(const [c,v] of [['USD','1400'],['JPY','980']]){if(field(c).parentElement.hidden){const picker=field(c).closest('section').querySelector('select');picker.value=c;picker.onchange()}field(c).value=v;field(c).oninput()}btn('저장 및 완료').click();await wait(()=>one('.calc-total'));
+const m=await import('/daybox/js/money.js?v=123r1'),usd=(await snap()).lists.find(x=>x.name==='USD trip');
 check(m.fmt(m.totals(usd,[{unitPrice:'1000',currency:'KRW'},{unitPrice:'105',currency:'JPY'}]).sum,'USD')==='USD 1.45','cross rate');await log('PASS new list defaults, create with calculation ON, non-KRW cross rates');
 const qtySwitch=[...D().querySelectorAll('label')].find(l=>l.textContent==='수량 사용').querySelector('input');
 if(!qtySwitch.checked){qtySwitch.click();await wait(()=>one('.list-quick .quick-qty'))}
 const quick=one('.list-quick');quick.querySelector('input').value='Coffee';quick.querySelector('.quick-qty').value='3';quick.querySelector('input[inputmode=decimal]').value='bad';quick.querySelector('button').click();await wait(()=>quick.querySelector('[aria-invalid=true]'));await delay(30);
-quick.querySelector('input[inputmode=decimal]').value='2.35';quick.querySelector('button').click();
+quick.querySelector('input[inputmode=decimal]').value='2.35';quick.dispatchEvent(new Event('input',{bubbles:true}));check(quick.querySelector('output').textContent.includes('USD 7.05'),'live subtotal');quick.querySelector('button').click();
 await wait(()=>one('.calc-total')?.textContent.includes('USD 7.05'));
 const checkItem=one('.inline-row input[type=checkbox]');checkItem.click();
 await wait(()=>one('.calc-total-value')?.textContent==='USD 0.00');
@@ -79,22 +81,28 @@ btn('Coffee').click();await wait(()=>one('.reference-editor'));
 const lineField=label=>[...D().querySelectorAll('.reference-editor label')].find(l=>l.firstChild.textContent===label).querySelector('input');
 lineField('수량').value='4';lineField('단가').value='2.55';btn('저장 및 완료').click();await wait(()=>one('.calc-total')?.textContent.includes('USD 10.20'));await reload();await wait(()=>one('.calc-total')?.textContent.includes('USD 10.20'));
 const toolsRow=one('.calc-actions');check(toolsRow.children[0].getBoundingClientRect().top===toolsRow.children[1].getBoundingClientRect().top,'aligned actions');
+check(!one('details.budget-panel').open,'collapsed budget');check(one('.reference-add').getBoundingClientRect().top < one('.inline-panel').getBoundingClientRect().top,'entry before items');
+btn('순서 편집').click();await wait(()=>one('.inline-panel.reordering'));check(one('.read-name').disabled && one('.check-hit input').disabled,'reorder isolated');one('.edit-mode').click();await wait(()=>!one('.inline-panel.reordering'));
+btn('Coffee').click();await wait(()=>one('.reference-editor'));const del=[...one('.reference-editor').querySelectorAll('button')].find(b=>b.textContent==='삭제');del.click();await wait(()=>one('#status button'));one('#status button').click();await wait(()=>one('.calc-total')?.textContent.includes('USD 10.20'));
 await log('PASS quantity and unit price entered and edited together, totals survive reload, aligned actions');
 
 for(const lang of ['en','ja','ko']){await route('settings');const s=one('.setting select');s.value=lang;s.onchange();await wait(()=>D().documentElement.lang===lang);await wait(()=>one('#nav a[href="#lists"]').textContent===({en:'LIST',ko:'리스트',ja:'リスト'})[lang]);}
 await log('PASS three live languages');
 await route('settings');const config=()=>one('.widget-settings');const widgetTarget=()=>config().querySelector('[data-kind=lists] .widget-target');
 check(!one('.widget-moves'),'order controls hidden');
-btn('순서 편집').click();await wait(()=>one('.widget-moves'));const first=config().querySelector('.widget-setting-row').dataset.kind;config().querySelector('.widget-moves button:last-child').click();await wait(()=>config().querySelector('.widget-setting-row').dataset.kind!==first);
-config().querySelector('.widget-settings-heading button').click();await wait(widgetTarget);
+check(!config().querySelector('.widget-settings-heading button'),'no home reorder action');
+const originalOrder=(await snap()).settings.find(x=>x.id==='preferences').widgets;
+const visibleSwitch=()=>one('.widget-settings [data-kind=lists] input');visibleSwitch().click();await wait(()=>!widgetTarget());visibleSwitch().click();await wait(widgetTarget);
+check(same((await snap()).settings.find(x=>x.id==='preferences').widgets,originalOrder),'order after visibility cycle');
+await wait(widgetTarget);
 widgetTarget().click();await wait(()=>one('dialog[open]'));btn('Checklist · 여행').click();await wait(()=>widgetTarget().textContent.includes('Checklist'));
 await route('home');await wait(()=>one('[data-widget=lists][href="#lists/list"]'));one('[data-widget=lists]').click();await wait(()=>one('.reference-progress'));
-const bkTrash=(await import('/daybox/js/backup.js?v=122')).trashAction;
+const bkTrash=(await import('/daybox/js/backup.js?v=123r1')).trashAction;
 const fixture=(await snap()).lists.find(l=>l.id==='list');
-const writeList=async row=>{const {write}=await import('/daybox/js/database.js?v=122');await write(newDB,'lists',row)};
+const writeList=async row=>{const {write}=await import('/daybox/js/database.js?v=123r1');await write(newDB,'lists',row)};
 await writeList({...fixture,deletedAt:new Date().toISOString()});await route('home');await wait(()=>one('[data-widget=lists][href="#lists"]'));await route('settings');await wait(()=>config().textContent.includes('휴지통에 있습니다'));
 await bkTrash(newDB,'lists','list',false);await route('home');await wait(()=>one('[data-widget=lists][href="#lists/list"]'));
-await log('PASS widget reorder, popup selection, trash fallback and restored link');
+await log('PASS simplified widget settings, popup selection, trash fallback and restored link');
 await route('lists/calc');await wait(()=>one('.calc-total'));
 const oldCalc=(await snap()).lists.find(l=>l.id==='calc');await writeList({...oldCalc,rates:{},bankRates:{},quotes:{}});await route('home');await route('lists/calc');await wait(()=>one('.calc-total').textContent.includes('부분 합계'));check(D().body.innerText.includes('1개 항목 제외'),'omission count');
 await writeList(oldCalc);await route('home');
@@ -127,7 +135,7 @@ await log('PASS restore file control and premium confirmation');
 await bk.restore(newDB,bk.validate(legacy));const a=await snap();await bk.restore(newDB,bk.validate(legacy));check(same(a,await snap()),'repeated restore');const current=await bk.makeBackup(newDB);await bk.restore(newDB,bk.validate(JSON.parse(JSON.stringify(current))));check(same(a,await snap()),'roundtrip');
 const bad=JSON.parse(JSON.stringify(legacy));bad.data.lists[0].id='calc';let failed=false;try{await bk.restore(newDB,bk.validate(bad))}catch{failed=true}check(failed&&same(a,await snap()),'rollback');
 await log('PASS original backup, repeated restore, new JSON round trip, collision rollback');
-const {upgradeRecords,migrationStores}=await import('/daybox/js/migration.js?v=122');
+const {upgradeRecords,migrationStores}=await import('/daybox/js/migration.js?v=123r1');
 const openTest=(version,upgrade)=>new Promise((ok,no)=>{const r=indexedDB.open('DAYBOX_QA_COLLISION',version);r.onupgradeneeded=()=>upgrade(r);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const collision=await openTest(1,r=>{for(const store of migrationStores)r.result.createObjectStore(store,{keyPath:'id'});for(const store of ['lists','calculations'])r.transaction.objectStore(store).put({id:'same',name:store})});collision.close();
 let aborted=false;try{await openTest(2,r=>upgradeRecords(r.transaction,()=>{}))}catch{aborted=true}
@@ -137,8 +145,16 @@ await route('lists');await wait(()=>btn('폴더별 보기'));btn('폴더별 보�
 const folderButtons=[...D().querySelectorAll('.folder-open')].filter(b=>b.textContent.includes('여행'));check(folderButtons.length===2,'same names in UI');
 folderButtons[1].click();await wait(()=>one('.library-folder-header'));btn('⋯ 더보기').click();await wait(()=>one('dialog[open]'));check(one('dialog').textContent.includes('이름 변경'),'folder actions');[...D().querySelectorAll('dialog button')].find(b=>b.textContent==='취소').click();await delay(40);
 frame.style.width='390px';await route('lists/calc');await wait(()=>one('.calc-total'));check(one('#nav').scrollWidth<=frame.contentWindow.innerWidth,'390px menu');frame.style.width='360px';await delay(50);check(one('#nav').scrollWidth<=frame.contentWindow.innerWidth,'360px menu');
+for(const [w,h] of [[360,800],[390,844],[1280,800]]){
+ frame.style.width=w+'px';frame.style.height=h+'px';await delay(80);
+ const rect=s=>one(s).getBoundingClientRect();
+ check(D().documentElement.scrollWidth<=frame.contentWindow.innerWidth,'horizontal overflow '+w);
+ if(w<400){check(rect('.inline-row').top < rect('#nav').top,'first item above navigation at '+w);}
+ else check(rect('.inline-panel').right<=rect('.detail-head').left,'desktop columns');
+ await log('LAYOUT '+w+'x'+h+' first item y='+Math.round(rect('.inline-row').top)+' quick entry y='+Math.round(rect('.list-quick').top));
+}
 await log('PASS same-name folder UI, management sheet and mobile navigation widths');
-check((await caches.keys()).includes('daybox-shell-v1.2.2')&&!(await caches.keys()).includes('daybox-shell-v1.1.2'),'cache');
+check((await caches.keys()).includes('daybox-shell-v1.2.3-r1')&&!(await caches.keys()).includes('daybox-shell-v1.1.2'),'cache');
 await fetch('/offline',{method:'POST'});await route('calculations/calc');const offlineLoad=new Promise(ok=>frame.addEventListener('load',ok,{once:true}));frame.contentWindow.location.reload();await offlineLoad;await wait(()=>one('.calc-total')?.textContent.includes('KRW 2,000'));
 await log('PASS service worker cache replacement and offline navigation with legacy route');
 await log('COMPLETE');

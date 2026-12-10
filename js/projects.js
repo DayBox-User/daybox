@@ -1,6 +1,6 @@
-import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=122';
-import { touchRecent } from './database.js?v=122';
-import { write } from './database.js?v=122';
+import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=123r1';
+import { touchRecent } from './database.js?v=123r1';
+import { write } from './database.js?v=123r1';
 const all = (db, s) => new Promise((ok, no) => {
   const r = db.transaction(s).objectStore(s).getAll();
   r.onsuccess = () => ok(r.result);
@@ -57,15 +57,13 @@ export async function projectScreen(root, db, prefs, open, targetId = null) {
           updatedAt: new Date().toISOString(),
           deletedAt: null
         });
-        current = id;
-        await draw();
+        open('projects',id);
       }));
       for (const x of projects.filter(x => !x.deletedAt)) {
         const c = el('section', null, 'card');
         c.append(button(x.name, () => {
-          current = x.id;
           touchRecent(db, "projects", x.id);
-          return draw();
+          return open('projects',x.id);
         }));
         root.append(c);
       }
@@ -90,8 +88,7 @@ export async function projectScreen(root, db, prefs, open, targetId = null) {
     }
     const nav = el('div', null, 'memo-row');
     nav.append(button(L[7], () => {
-      current = null;
-      return draw();
+      open('projects');
     }), button(L[5], async () => {
       const name = await askPrompt(L[1], p.name);
       if (name?.trim()) {
@@ -115,8 +112,7 @@ export async function projectScreen(root, db, prefs, open, targetId = null) {
           type: 'projects',
           deletedAt
         });
-        current = null;
-        await draw();
+        open('projects');
       }
     }));
     root.append(nav, el('h2', p.name));
@@ -178,21 +174,30 @@ export async function globalSearch(root, db, prefs, open) {
   input.placeholder = L[13];
   const results = el('div');
   root.append(input, results);
-  const data = await Promise.all([...types, 'listItems'].map(s => all(db, s)));
-  const draw = () => {
+  const kinds=[...types,'projects'];
+  const [events,memos,lists,projects,items]=await Promise.all([...kinds,'listItems'].map(s=>all(db,s)));
+  const records=[events,memos,lists,projects];
+  const caption=(x)=>x.title||x.name||x.content?.slice(0,60)||'—';
+  const draw=()=>{
     results.replaceChildren();
-    const q = input.value.trim().toLocaleLowerCase();
-    if (!q) return;
-    for (let i = 0; i < types.length; i++) for (const x of data[i].filter(x => !x.deletedAt)) {
-      const children = i === 2 ? data[3].filter(y => y.listId === x.id && !y.deletedAt) : [];
-      if (JSON.stringify([x, children]).toLocaleLowerCase().includes(q)) {
-        const c = el('section', null, 'card');
-        c.append(button(L[9 + i] + ' · ' + (x.title || x.name || x.content?.slice(0, 60) || '—'), () => open(types[i], x.id)));
-        results.append(c);
-      }
+    const q=input.value.trim().toLocaleLowerCase();
+    if(!q)return;
+    const matches=x=>[x.title,x.name,x.content,x.note,x.description,x.location].some(v=>typeof v==='string'&&v.toLocaleLowerCase().includes(q));
+    for(const [i,group] of records.entries()) for(const x of group){
+      if(x.deletedAt)continue;
+      const child=i===2&&items.find(y=>y.listId===x.id&&!y.deletedAt&&matches(y));
+      if(!matches(x)&&!child)continue;
+      const c=el('section',null,'card');
+      const category=i===3?tr(prefs,'프로젝트','Projects','プロジェクト'):L[9+i];
+      c.append(button(category+' · '+caption(x),()=>open(kinds[i],x.id)));
+      if(child)c.append(el('p',child.name));
+      results.append(c);
     }
+    if(!results.childElementCount)results.append(el('p',tr(prefs,'검색 결과가 없습니다.','No results found.','検索結果がありません。')));
   };
-  input.oninput = draw;
+  input.value=history.state?.searchTerm||'';
+  input.oninput=()=>{history.replaceState({...history.state,searchTerm:input.value},'');draw()};
+  draw();
   input.focus();
 }
 const tr = (p, k, e, j) => ({

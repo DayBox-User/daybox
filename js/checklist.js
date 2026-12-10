@@ -1,10 +1,10 @@
-import { trashAction } from './backup.js?v=122';
-import { dec, mul, plus, negate, fmt, decimal, rateFor, totals, unpaid } from './money.js?v=122';
-import { rateFields } from './rates.js?v=122';
-import { askConfirm, askPrompt, showAlert, choose, folderMenu, toast } from './interaction.js?v=122';
-import { folderOrdering } from './folder-order.js?v=122';
-import { touchRecent } from './database.js?v=122';
-import { linkProject } from './projects.js?v=122';
+import { trashAction } from './backup.js?v=123r1';
+import { dec, mul, plus, negate, fmt, decimal, rateFor, totals, unpaid } from './money.js?v=123r1';
+import { rateFields } from './rates.js?v=123r1';
+import { askConfirm, askPrompt, showAlert, choose, folderMenu, toast } from './interaction.js?v=123r1';
+import { folderOrdering } from './folder-order.js?v=123r1';
+import { touchRecent } from './database.js?v=123r1';
+import { linkProject } from './projects.js?v=123r1';
 const rawMoney = v => String(v ?? '').replaceAll(',', '');
 const groupedMoney = v => rawMoney(v).replace(/^(-?)(\d+)(.*)$/, (_, sign, whole, rest) => sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + rest);
 function moneyInput(v = '') {
@@ -110,9 +110,9 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     ja: ['基準通貨', '予算', '合計', '残り予算', '為替設定', '適用日', '未設定レート', '金額 × 数量', '支払済み', '予算超過', '外貨1単位あたりの基準通貨額を入力してください。']
   }[prefs.language];
   const remainingLabel = {
-    ko: '남은 합계',
-    en: 'Remaining total',
-    ja: '残り合計'
+    ko: '미완료 항목 금액',
+    en: 'Incomplete items',
+    ja: '未完了項目の金額'
   }[prefs.language];
   const Q = {
     ko: ['수량 사용', '수량을 끄면 금액만 합산합니다. 기존 수량은 보존됩니다.', '미결제 금액'],
@@ -223,8 +223,11 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       current = null;
     }
     const bar = row();
-    bar.className = 'memo-row memo-top';
-    bar.append(b(L[0], () => listEditor(null), 'primary'), b(T[2], async () => {
+    bar.className = 'list-library-bar';
+    const create=b('＋',async()=>{
+      const kind=await choose(tr('새로 만들기','Create','新規作成'),[['list',L[0]],['folder',T[2]]]);
+      if(kind==='list'){listEditor(null);return}
+      if(kind!=='folder')return;
       const name = await askPrompt(T[2]);
       if (name?.trim()) {
         await tx(db, [['folders', {
@@ -241,10 +244,11 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
         localStorage.setItem('daybox-list-layout', layout);
         await refresh();
       }
-    }));
+    });
+    create.setAttribute('aria-label',tr('새로 만들기','Create','新規作成'));
     const search = input(query, 'search');
     search.placeholder = L[30];
-    root.append(bar, search);
+    bar.append(search,create);root.append(bar);
     const modes = row();
     modes.className = 'memo-row memo-layout';
     for (const [k, i] of [['folder', 0], ['all', 1]]) {
@@ -602,14 +606,27 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       await tx(db,[['listItems',{id:id(),listId:list.id,name:name.value.trim(),
         quantity:quantityEnabled(list)?qty.value:'1',unitPrice:money?rawMoney(price.value):'',
         currency:list.baseCurrency||prefs.currency,completed:false,createdAt:now(),updatedAt:now(),deletedAt:null}]]);
-      await refresh();toast(L[38]);
+      await refresh();toast(L[38]);root.querySelector('.list-quick input')?.focus({preventScroll:true});
     },'primary');
     const inputs=[name,...(quantityEnabled(list)?[qty]:[]),...(money?[price]:[])];
-    form.append(...inputs,add);
+    form.append(name);
+    if(quantityEnabled(list)) form.append(field(L[10],qty));
+    if(money) form.append(field(L[11],price));
+    form.append(add);
+    if(money){
+      const subtotal=e('output');
+      const update=()=>{
+        const units=quantityEnabled(list)?qty.value:'1', cost=rawMoney(price.value);
+        subtotal.textContent=/^\d+(?:\.\d+)?$/.test(units)&&/^-?\d+(?:\.\d+)?$/.test(cost)
+          ? tr('항목 합계','Item total','項目合計')+' · '+fmt(mul(dec(units),dec(cost)),list.baseCurrency) : '';
+      };
+      form.addEventListener('input',update);
+      form.append(subtotal);
+    }
     for(const field of inputs)field.onkeydown=ev=>{
       if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();add.click()}
     };
-    wrap.append(form,b(L[9]+' +',()=>itemEditor(list,null)));
+    wrap.append(form,b(tr('상세 입력','More details','詳細入力'),()=>itemEditor(list,null)));
     return wrap;
   }
   function validNumber(control,signed,focus=true){
@@ -695,7 +712,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     };
     head.append(qrow);
     detailSwitch(head, l);
-    root.append(head, progressCard, b(detailEditing ? L[43] : editLabel, () => {
+    root.append(head, progressCard, b(detailEditing ? L[43] : tr('순서 편집','Edit order','並べ替え'), () => {
       detailEditing = !detailEditing;
       draw();
     }, 'edit-mode'));
@@ -747,7 +764,9 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
             showAlert(err.message);
           }
         };
-        r.append(check, open, ...(quantityEnabled(l) ? [qty] : []));
+        const hit=e('label',undefined,'check-hit');hit.append(check);
+        check.disabled=open.disabled=qty.disabled=detailEditing;
+        r.append(hit, open, ...(quantityEnabled(l) ? [qty] : []));
         c.append(r, e('small', [x.dueDate, x.priority === 'high' ? '!' : '', x.note].filter(Boolean).join(' · ')));
         if (detailEditing) c.append(orderControls('listItems', arr, x));
         host.append(c);
@@ -774,7 +793,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     };
     group(a.filter(x => x.completed), done);
     itemPanel.append(done);
-    root.append(itemPanel, addPanel);
+    root.append(addPanel, itemPanel);
     const tools = box();
     tools.classList.add('check-tools');
     tools.hidden = true;
@@ -959,10 +978,12 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       await refresh();toast(L[38]);
     };
     c.append(b(L[20], draw), ...(x ? [b(L[21], async () => {
-      if (await askConfirm(L[41])) {
-        await tx(db, trash('listItems', x));
-        await refresh();
-      }
+      await tx(db,trash('listItems',x));
+      await refresh();
+      toast(tr('항목을 휴지통으로 옮겼습니다.','Item moved to Trash.','項目をゴミ箱に移動しました。'),{
+        label:tr('실행 취소','Undo','元に戻す'),
+        run:async()=>{await trashAction(db,'listItems',x.id,false);if(root.isConnected)await refresh()}
+      });
     })] : []), b(L[19], save, 'primary'));
     root.append(c);
   }
@@ -1038,25 +1059,11 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     root.append(head);
     const panel = box();
     panel.classList.add('inline-panel');
-    panel.classList.toggle('editing', detailEditing);
-    const edit = b(detailEditing ? L[43] : {
-      ko: '순서 편집',
-      en: 'Edit order',
-      ja: '並べ替え'
-    }[prefs.language], async () => {
-      if(detailEditing){
-        for(const field of panel.querySelectorAll('.inline-row input[data-numeric]')){
-          if(!validNumber(field,field.dataset.numeric==='price'))return;
-        }
-      }
+    panel.classList.toggle('reordering',detailEditing);
+    const edit=b(detailEditing?L[43]:tr('순서 편집','Edit order','並べ替え'),async()=>{
       await pending;
-      detailEditing = !detailEditing;
-      panel.classList.toggle('editing', detailEditing);
-      edit.textContent = detailEditing ? L[43] : {
-        ko: '순서 편집',
-        en: 'Edit order',
-        ja: '並べ替え'
-      }[prefs.language];
+      detailEditing=!detailEditing;
+      draw();
     });
     edit.classList.add('edit-mode');
     const toolbar=row();toolbar.classList.add('calc-actions');toolbar.append(edit);root.append(toolbar,panel);
@@ -1083,6 +1090,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       const rem = plus(dec(l.budget || '0'), negate(r.sum));
       remaining.textContent = l.budget && !r.missing.size ? (rem[0] < 0n ? C[9] : C[3]) + ': ' + fmt(rem, l.baseCurrency) : '—';
       const ratio = l.budget && !r.missing.size && Number(l.budget) > 0 ? Number(decimal(r.sum, 8)) / Number(l.budget) * 100 : 0;
+      budgetSummary.textContent = l.budget && !r.missing.size ? remaining.textContent : C[1] + ' · ' + (l.budget ? fmt(dec(l.budget),l.baseCurrency) : '—');
       usage.textContent = ratio.toFixed(1) + '%';
       meter.value = Math.max(0, Math.min(100, ratio));
       for (const x of live) {
@@ -1097,7 +1105,8 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     const budget = input(l.budget || '', 'number');
     budget.step = 'any';
     budget.min = '0';
-    const budgetBox = box();
+    const budgetBox = e('details');
+    const budgetSummary=e('summary',C[1]);budgetBox.append(budgetSummary);
     budgetBox.classList.add('budget-panel');
     const usage = e('strong'),
       remaining = e('strong'),
@@ -1107,8 +1116,10 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     const stats = row();
     stats.classList.add('budget-stats');
     stats.append(usage, remaining);
-    budgetBox.append(field(C[1] + ' (' + l.baseCurrency + ')', budget), stats, meter, warning);
+    budgetBox.append(field(C[1] + ' (' + l.baseCurrency + ')', budget), stats, meter);
     root.insertBefore(budgetBox, toolbar);
+    root.insertBefore(warning,toolbar);
+    warning.setAttribute('aria-live','polite');
     const budgetError=e('small','','field-feedback');
     budgetError.setAttribute('aria-live','polite');budget.after(budgetError);
     budget.oninput = () => {
@@ -1123,7 +1134,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     };
     const fx = b(C[4], async () => {
       await pending;
-      rateEditor(l);
+      rateEditor(l,[...result.missing][0]);
     });
     fx.className='rate-action';toolbar.append(fx);
     const columns = e('div', undefined, 'inline-columns');
@@ -1131,59 +1142,31 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
     panel.classList.toggle('has-qty', quantityEnabled(l));
     panel.append(columns);
     for (const x of live) {
-      const r = e('div', undefined, 'inline-row'),
-        check = input('', 'checkbox'),
-        name = input(x.name),
-        amount = moneyInput(x.unitPrice||'0'),
-        qty = input(x.quantity || '1', 'number');
-      check.checked = !!x.completed;
-      r.classList.toggle('completed', check.checked);
-      amount.step = qty.step = 'any';
-      qty.min = '0';
-      const label = b(x.name, () => itemEditor(l, x), 'read-name');
-      name.ondblclick = () => itemEditor(l, x);
-      const out = e('span', undefined, 'read-amount');
-      out.dataset.output = x.id;
-      const remove = b('×', async () => {
-        if (await askConfirm(L[41])) {
-          await pending;
-          await tx(db, trash('listItems', x));
-          await refresh();
-        }
-      }, 'inline-delete');
-      const update = () => {
-        if (!name.value.trim() || !/^-?\d+(?:\.\d+)?$/.test(rawMoney(amount.value)) || !/^\d+(?:\.\d+)?$/.test(qty.value)) return;
-        Object.assign(x, {
-          name: name.value.trim(),
-          unitPrice: rawMoney(amount.value),
-          quantity: quantityEnabled(l) ? qty.value : x.quantity,
-          completed: check.checked
-        });
-        label.textContent = x.name;
+      const r=e('div',undefined,'inline-row');
+      const check=input('','checkbox');
+      check.checked=!!x.completed;
+      check.disabled=detailEditing;
+      check.setAttribute('aria-label',x.name);
+      const hit=e('label',undefined,'check-hit');hit.append(check);
+      r.classList.toggle('completed',check.checked);
+      check.onchange=()=>{
+        x.completed=check.checked;
+        r.classList.toggle('completed',check.checked);
         recalc();
-        persist('listItems', x);
+        persist('listItems',x);
       };
-      for (const f of [name, amount, qty]) f.oninput = update;
-      check.onchange = () => {
-        x.completed = check.checked;
-        r.classList.toggle('completed', check.checked);
-        recalc();
-        persist('listItems', x);
-      };
-      name.className = amount.className = qty.className = 'inline-input';
-      name.setAttribute('aria-label', L[1]);
-      amount.dataset.numeric='price';qty.dataset.numeric='quantity';
-      amount.setAttribute('aria-label', L[11]);
-      qty.setAttribute('aria-label', L[10]);
-      const detailButton = b('⋯', () => itemEditor(l, x), 'inline-detail');
-      r.append(check, label, out, name, amount, ...(quantityEnabled(l) ? [qty] : []), remove, detailButton);
+      const label=b(x.name,async()=>{await pending;itemEditor(l,x)},'read-name');
+      label.disabled=detailEditing;
+      const out=e('span',undefined,'read-amount');
+      out.dataset.output=x.id;
+      r.append(hit,label,out);
       panel.append(r, orderControls('listItems', live, x, () => pending));
     }
     const bottom = row();
     bottom.classList.add('bottom-total');
     bottom.append(e('strong', remainingLabel), e('strong'));
     panel.append(bottom);
-    root.append(quickEntry(l,true,()=>pending));
+    root.insertBefore(quickEntry(l,true,()=>pending),panel);
     recalc();
     const tools = box();
     tools.classList.add('check-tools');
@@ -1259,11 +1242,11 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       draw();
     }, 'primary check-finish'));
   }
-  function rateEditor(l) {
+  function rateEditor(l, missing) {
     root.replaceChildren();
     const card = box(),
       date = input(l.rateDate || now().slice(0, 10), 'date');
-    const editor = rateFields(l, prefs.currencies, prefs.language);
+    const editor = rateFields(l, prefs.currencies, prefs.language,active(l).map(x=>x.currency));
     card.append(e('h2', C[4]), field(C[5], date), editor.panel, b(L[20], draw), b(L[19], async () => {
       const edited = editor.apply();
       if (!edited) return;
@@ -1276,6 +1259,7 @@ export async function checklistScreen(root, db, prefs, targetId = null) {
       await refresh();toast(L[38]);
     }, 'primary'));
     root.append(card);
+    if(missing)editor.focus(missing);
   }
   draw();
 }

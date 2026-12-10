@@ -1,3 +1,68 @@
+# v1.2.3-r1 검수
+
+WebKitGTK에서 v1.2.3의 환율 입력기로 1엔당 9.5025원을 저장한 뒤 정정본을 열어 100엔당 950.3원 표시와 950.2500원 편집값을 확인했습니다. 210엔의 합계는 1,996원입니다. 무편집 저장·백업 복원·서비스 워커 갱신을 확인했습니다. 전체 JavaScript 문법 검사와 Node 단위 테스트를 실행했습니다. 공식 배포 및 실기기 검수는 미실행입니다.
+
+```text
+PASS direct v1.2.3 cache and database update, 1 JPY to bank quotation display, original precision, old backup and home order
+PASS legacy database and JSON backup
+PASS real IndexedDB upgrade: IDs, folders, photos, trash, relations, legacy total
+PASS 3 OFF/ON cycles retain budget, price, quantity and total
+PASS ordinary-mode edit retains hidden price and currency
+PASS decimal quote preview and commit
+PASS project link, child search, recent and home card
+PASS new list defaults, create with calculation ON, non-KRW cross rates
+PASS quantity and unit price entered and edited together, totals survive reload, aligned actions
+PASS three live languages
+PASS simplified widget settings, popup selection, trash fallback and restored link
+PASS unified fonts and full-width project card
+PASS dark mode, events and memo screen loads
+PASS restore file control and premium confirmation
+PASS original backup, repeated restore, new JSON round trip, collision rollback
+PASS failed version change leaves both original object stores and DB version intact
+PASS same-name folder UI, management sheet and mobile navigation widths
+PASS service worker cache replacement and offline navigation with legacy route
+```
+
+# v1.2.3 검수 · 2026-12-09
+
+Node.js v24.22.3에서 전체 앱 모듈, 서비스 워커와 JS 테스트 문법을 검사했습니다. 일정·폴더 검증과 정밀 연산·환율·중복 이전 검증을 실행했습니다. 아래 브라우저 결과는 격리한 로컬 서버에서 Linux WebKitGTK로 실제 IndexedDB와 서비스 워커를 사용해 얻었습니다.
+
+| 확인 범위 | 결과 |
+|---|---|
+| v1.2.2 직접 업데이트 | 100 JPY당 950.25원이 1 JPY당 9.5원으로 보이고, 편집 시 9.5025원이 표시됨. 그대로 저장한 원본 값 950.25와 환산 합계 1,996원 유지. v1.2.2 백업 복원 및 캐시 교체 성공 |
+| v1.1.2 이전과 백업 | 동명 폴더·사진·프로젝트 연결·휴지통·금액 유지. 반복 복원, 신규 JSON 재복원 및 ID 충돌 시 원본 보전 확인 |
+| 리스트 입력과 편집 | 수량 3 × 단가 2.35의 입력 중 합계 7.05 USD. 수정한 4 × 2.55의 합계 10.20 USD가 재실행 후 유지. 단일 항목 삭제 및 실행 취소, 순서 편집 중 변경 방지 확인 |
+| 홈과 탐색 | 카드 표시를 껐다 켜도 순서 유지. 연결 자료 선택, 검색어 복귀, 프로젝트 연결 자료 복귀, 한·영·일 메뉴, 다크 모드, 오프라인 실행 확인 |
+| 화면 폭 | 360×800 및 390×844에서 가로 넘침 없이 첫 항목이 하단 메뉴 위에 표시됨. 1280×800에서 입력·항목과 요약이 두 열에 배치됨 |
+
+**미실행** Apple Safari·iPhone 홈 화면 설치, Android 실기기 및 소프트 키보드, Windows 브라우저, 공식 주소 업로드 후 검수. 큰 글자와 보조공학 도구를 사용하는 경우의 실기기 확인은 DEVICE_CHECKLIST.md에 남겼습니다.
+
+## 이번 실행 로그
+
+```text
+PASS legacy database and JSON backup
+PASS real IndexedDB upgrade: IDs, folders, photos, trash, relations, legacy total
+PASS 3 OFF/ON cycles retain budget, price, quantity and total
+PASS ordinary-mode edit retains hidden price and currency
+PASS decimal quote preview and commit
+PASS project link, child search, recent and home card
+PASS new list defaults, create with calculation ON, non-KRW cross rates
+PASS quantity and unit price entered and edited together, totals survive reload, aligned actions
+PASS three live languages
+PASS simplified widget settings, popup selection, trash fallback and restored link
+PASS unified fonts and full-width project card
+PASS dark mode, events and memo screen loads
+PASS restore file control and premium confirmation
+PASS original backup, repeated restore, new JSON round trip, collision rollback
+PASS failed version change leaves both original object stores and DB version intact
+LAYOUT 360x800 first item y=691 quick entry y=493
+LAYOUT 390x844 first item y=693 quick entry y=495
+LAYOUT 1280x800 first item y=367 quick entry y=162
+PASS same-name folder UI, management sheet and mobile navigation widths
+PASS service worker cache replacement and offline navigation with legacy route
+PASS direct v1.2.2 cache and database update, 100 JPY to 1 JPY display, original precision, old backup and home order
+```
+
 # v1.2.2 검수 · 2026-12-09
 
 Linux WebKitGTK에서 실제 앱과 IndexedDB로 검수했습니다. 빠른 입력에서 3 × 2.35 USD가 7.05 USD로 저장되고, 상세 편집에서 4 × 2.55 USD로 바꾼 값이 새로 고침 후 10.20 USD로 유지됐습니다. 잘못된 단가의 입력 오류, 환율 950.25의 한 자리 표시, 미설정 항목 제외 건수, 편집 버튼과 환율 버튼의 같은 행 배치를 확인했습니다.

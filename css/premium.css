@@ -107,3 +107,48 @@ body{font-weight:400}button{font-weight:500}
 #main .list-quick .quick-qty{flex:0 1 52px}
 #main .list-quick button{min-height:44px}
 #main .list-quick .field-feedback{flex-basis:100%}
+
+/* Compact detail and library layouts */
+#main .project-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.widget-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.day-options button[hidden]{display:none!important}
+#main .detail-head .quantity-setting{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:2px 4px 2px 0!important;padding:4px 8px!important;width:auto}
+#main .detail-head .calc-total{margin:6px 0!important;padding:12px 16px!important}
+#main .calc-total p{display:inline-block;margin:2px 12px 0 0}
+#main .detail-head>h2{margin:6px 0!important}
+#main .detail-head>small{margin-bottom:4px}
+#main details.budget-panel{margin:0!important;padding:0 10px!important}
+#main details.budget-panel summary{border:0;padding:10px 0}
+#main .detail-view>.error:empty{display:none}
+#main .reference-add{display:block;margin:6px 0!important}
+#main .reference-add .list-quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end}
+#main .list-quick>input:first-child{grid-column:1/-1;width:100%}
+#main .list-quick:not(:has(label)){grid-template-columns:minmax(0,1fr) auto}
+#main .list-quick:not(:has(label))>input:first-child{grid-column:auto}
+#main .list-quick label{margin:0;display:grid;gap:2px;min-width:0;font-size:12px}
+#main .list-quick label input{width:100%;margin:0}
+#main .list-quick output{grid-column:1/-1}
+#main .list-quick output:empty{display:none}
+#main .reference-add>button{border:0;background:transparent;padding:4px 8px;min-height:44px;font-size:13px}
+#main .inline-panel.reordering>.order-controls{display:flex}
+#main .inline-panel .inline-row{grid-template-columns:44px minmax(0,1fr) auto;padding:2px 0!important}
+#main .check-hit{display:grid;place-items:center;width:44px;height:44px;cursor:pointer}
+#main .check-hit input{width:22px;height:22px;margin:0}
+#main .inline-row .read-name{text-align:start}
+#main .list-library-bar{display:flex;align-items:center;gap:8px;margin:8px 0}
+#main .list-library-bar input{flex:1;min-width:0}
+#main .list-library-bar button{min-width:44px;min-height:44px}
+@media(max-width:1049px){#nav a{font-size:11px}}
+@media(min-width:960px){
+  html #main[data-page=lists]:has(.inline-panel){max-width:1000px!important}
+  #main .module-host:has(>.inline-panel){display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);column-gap:24px;align-items:start}
+  #main .module-host:has(>.inline-panel)>*{grid-column:1}
+  #main .module-host:has(>.inline-panel)>.detail-head{grid-column:2;grid-row:1/4}
+  #main .module-host:has(>.inline-panel)>.budget-panel{grid-column:2;grid-row:4}
+  #main .module-host:has(>.inline-panel)>.calc-actions{grid-row:1}
+  #main .module-host:has(>.inline-panel)>.reference-add{grid-row:2}
+  #main .module-host:has(>.inline-panel)>.inline-panel{grid-row:3}
+}
+#status.day-toast:has(button){pointer-events:auto}
+#status.day-toast button{margin-inline-start:12px;min-height:44px;background:transparent;color:inherit;text-decoration:underline}
+#main .origin-back{min-height:44px}

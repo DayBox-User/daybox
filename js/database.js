@@ -1,4 +1,4 @@
-import { upgradeRecords } from './migration.js?v=122';
+import { upgradeRecords } from './migration.js?v=123r1';
 export const stores = ['settings', 'events', 'eventExceptions', 'folders', 'memos', 'lists', 'listItems', 'calculations', 'calculationItems', 'projects', 'attachments', 'relations', 'favorites', 'recentItems', 'trash'];
 export const defaults = {
   id: 'preferences',
