@@ -1,7 +1,7 @@
-import {projectTemplate,summary,action,today} from './workspace.js?v=130';
-import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=130';
-import { touchRecent } from './database.js?v=130';
-import { write } from './database.js?v=130';
+import {projectTemplate,summary,action,today} from './workspace.js?v=131';
+import { askConfirm, askPrompt, showAlert, choose, folderMenu } from './interaction.js?v=131';
+import { touchRecent } from './database.js?v=131';
+import { write } from './database.js?v=131';
 const all = (db, s) => new Promise((ok, no) => {
   const r = db.transaction(s).objectStore(s).getAll();
   r.onsuccess = () => ok(r.result);

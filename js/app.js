@@ -1,11 +1,11 @@
-import {tr as local,action,deadlines,dueRow,today,summary} from './workspace.js?v=130';
-import { toast, choose } from './interaction.js?v=130';
-import { backupScreen, cleanup } from './backup.js?v=130';
-import { projectScreen, globalSearch } from './projects.js?v=130';
-import { calendarScreen, upcomingEvents } from './calendar.js?v=130';
-import { checklistScreen, listCount } from './checklist.js?v=130';
-import { memoScreen, memoCount } from './memo.js?v=130';
-import { openDB, read, write, defaults, stores } from './database.js?v=130';
+import {tr as local,action,deadlines,dueRow,today,summary} from './workspace.js?v=131';
+import { toast, choose } from './interaction.js?v=131';
+import { backupScreen, cleanup } from './backup.js?v=131';
+import { projectScreen, globalSearch } from './projects.js?v=131';
+import { calendarScreen, upcomingEvents } from './calendar.js?v=131';
+import { checklistScreen, listCount } from './checklist.js?v=131';
+import { memoScreen, memoCount } from './memo.js?v=131';
+import { openDB, read, write, defaults, stores } from './database.js?v=131';
 const $ = s => document.querySelector(s),
   main = $('#main'),
   media = matchMedia('(prefers-color-scheme: dark)');
@@ -143,6 +143,12 @@ function render() {
   tabs.forEach((k, i) => {
     const a = el('a');
     a.href = '#' + k;
+    if(k==='events'&&r!==k)a.onclick=event=>{
+      if(event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();
+      history.pushState({calendarFromTab:true},'','#events');
+      render();window.scrollTo(0,0);
+    };
     if (r === k) a.setAttribute('aria-current', 'page');
     a.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[i]}"/></svg>`;
     a.append(document.createTextNode(t(k)));
@@ -273,7 +279,7 @@ function render() {
         grid.append(a);
       }
     });
-    main.append(grid, el('p', 'DAYBOX · v1.3.0', 'small home-version'));
+    main.append(grid, el('p', 'DAYBOX · v1.3.1', 'small home-version'));
     showRecent(main);
   } else if (r === 'memos') {
     const host = el('div', undefined, 'module-host');
@@ -358,7 +364,7 @@ function render() {
       el('p',local('계산 리스트의 환율 설정에서 은행 고시 단위로 입력합니다.','Set bank quotes in each calculation list.','各リストの為替設定で銀行公示単位のレートを入力します。')));
     const data=group(local('데이터 관리','Data management','データ管理'),backupRow);
     const backup=group(local('백업 및 복원','Backup & restore','バックアップと復元'));
-    group(local('앱 정보','About','アプリ情報'), card(t('database'), db ? `DAYBOX_DB · v${db.version} · ${db.objectStoreNames.length}/${stores.length}` : 'Unavailable'), card(t('recent'), String(prefs.recentLimit)), card(t('version'), 'v1.3.0 · PREMIUM INTEGRATION'));
+    group(local('앱 정보','About','アプリ情報'), card(t('database'), db ? `DAYBOX_DB · v${db.version} · ${db.objectStoreNames.length}/${stores.length}` : 'Unavailable'), card(t('recent'), String(prefs.recentLimit)), card(t('version'), 'v1.3.1 · PREMIUM INTEGRATION'));
     backupScreen(backup, db, prefs);
     if(location.hash==='#settings/backup')backup.open=true;
     data.append(backup.lastElementChild);

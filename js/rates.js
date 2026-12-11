@@ -1,4 +1,4 @@
-import { dec, divide, decimal, bankUnit, bankDisplay, baseQuote } from './money.js?v=130';
+import { dec, divide, decimal, bankUnit, bankDisplay, baseQuote } from './money.js?v=131';
 export function rateFields(list, currencies, language, used = []) {
   const labels = {
     ko: ['은행 고시 단위에 해당하는 원화 금액을 입력해 주세요.', '기준 통화 환율을 먼저 입력해 주세요.', '기존 환율', '예시', '환율은 0보다 큰 소수로 입력해 주세요.'],

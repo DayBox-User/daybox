@@ -1,6 +1,6 @@
-import {tr,node,action,today,uid,sheet,rows,commitRows,newList} from './workspace.js?v=130';
-import {askConfirm,askPrompt,choose,toast,showAlert} from './interaction.js?v=130';
-import {dec,decimal,mul,rateFor} from './money.js?v=130';
+import {tr,node,action,today,uid,sheet,rows,commitRows,newList} from './workspace.js?v=131';
+import {askConfirm,askPrompt,choose,toast,showAlert} from './interaction.js?v=131';
+import {dec,decimal,mul,rateFor} from './money.js?v=131';
 
 export async function saveTemplate(db,list,items){
   const name=await askPrompt(tr('템플릿 이름','Template name','テンプレート名'),list.name);
@@ -35,22 +35,114 @@ export async function useTemplate(db,folder,open){
 
 export function batch(db,list,items,refresh,initial=''){
   const modal=sheet(tr('여러 줄 추가','Add multiple lines','複数行を追加'));
-  const input=node('textarea');input.rows=7;input.value=initial;
-  input.placeholder=tr('한 줄에 항목 하나씩 입력하세요.','One item per line','1行につき1項目');
+  modal.classList.add('batch-sheet');
+  const useQty=list.quantityEnabled!==false, usePrice=!!list.calculationEnabled;
+  const fields=[['name',tr('항목명','Item','項目名')]];
+  if(useQty)fields.push(['quantity',tr('수량','Qty','数量')]);
+  if(usePrice)fields.push(['unitPrice',tr('단가','Price','単価')+' · '+list.baseCurrency]);
+  const group=node('input');
+  group.placeholder=tr('그룹 이름 (선택)','Group (optional)','グループ名（任意）');
+  group.setAttribute('aria-label',group.placeholder);
+  const paste=node('details',null,'paste-block');
+  const input=node('textarea');
+  input.rows=3;
+  input.placeholder=tr('한 줄에 한 항목씩 붙여넣으세요.','Paste one item per line.','1行に1項目ずつ貼り付けます。');
   input.setAttribute('aria-label',input.placeholder);
-  const group=node('input');group.placeholder=tr('그룹 이름 (선택)','Group (optional)','グループ名（任意）');
-  const lines=()=>input.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  paste.append(node('summary',tr('목록 붙여넣기','Paste a list','リストを貼り付け')),input);
+  const grid=node('div',null,'batch-grid');
+  grid.classList.toggle('has-quantity',useQty);
+  grid.classList.toggle('has-price',usePrice);
+  const header=node('div',null,'batch-row batch-header');
+  for(const [,title] of fields)header.append(node('small',title));
+  const body=node('div',null,'batch-body');
+  const error=node('small',null,'field-feedback');
+  error.setAttribute('role','alert');
+  const entries=()=>[...body.children].filter(row=>
+    [...row.children].some(field=>field.value.trim()!==''));
+  function update(){
+    const count=entries().length+input.value.split('\n').filter(s=>s.trim()).length;
+    add.textContent=tr('추가','Add','追加')+' · '+count;
+    add.disabled=!count;
+    error.textContent='';
+  }
+  function line(values=[]){
+    const row=node('div',null,'batch-row');
+    for(const [i,[key,title]] of fields.entries()){
+      const field=node('input');
+      field.name=key;
+      field.placeholder=key==='quantity'?'1':key==='name'?title:'0';
+      field.value=values[i]??'';
+      field.setAttribute('aria-label',title);
+      if(key!=='name')field.inputMode='decimal';
+      else field.onpaste=ev=>{
+        const raw=ev.clipboardData?.getData('text/plain')||'';
+        if(!raw.includes('\n')&&!raw.includes('\t'))return;
+        ev.preventDefault();
+        if(!field.value&&![...row.children].some(x=>x.value))row.remove();
+        appendLines(raw);
+      };
+      field.oninput=()=>{field.removeAttribute('aria-invalid');update()};
+      field.onkeydown=ev=>{
+        if(ev.key!=='Enter'||ev.isComposing)return;
+        ev.preventDefault();
+        const next=field.nextElementSibling||row.nextElementSibling?.firstChild||line().firstChild;
+        next.focus();
+      };
+      row.append(field);
+    }
+    body.append(row);return row;
+  }
+  function appendLines(text){
+    for(const row of [...body.children]){
+      if([...row.children].every(field=>!field.value.trim()))row.remove();
+    }
+    for(const textLine of text.split(/\r?\n/).filter(x=>x.trim())){
+      const parts=textLine.split('\t');
+      line(parts.length<=fields.length?parts:[textLine.replaceAll('\t',' ')]);
+    }
+    update();
+  }
+  function invalid(field){
+    field.setAttribute('aria-invalid','true');field.focus();
+    error.textContent=tr('항목명과 숫자를 확인해 주세요.','Check item names and numbers.','項目名と数値を確認してください。');
+  }
   const add=action('',async()=>{
-    const stamp=new Date().toISOString();
-    const ops=lines().map((name,i)=>['listItems',{id:uid(),listId:list.id,name,group:group.value.trim(),
-      currency:list.baseCurrency,unitPrice:'',quantity:'1',paid:false,completed:false,manualOrder:items.length+i,
-      createdAt:stamp,updatedAt:stamp,deletedAt:null}]);
+    if(input.value.trim())fillRows();
+    add.disabled=true;
+    const stamp=new Date().toISOString(),ops=[];
+    for(const row of entries()){
+      const name=row.querySelector('[name=name]');
+      const qty=row.querySelector('[name=quantity]');
+      const price=row.querySelector('[name=unitPrice]');
+      const quantity=qty?.value.trim()||'1';
+      const amount=price?.value.trim()||'';
+      if(!name.value.trim())return invalid(name);
+      if(!/^\d+(?:\.\d+)?$/.test(quantity))return invalid(qty);
+      if(amount&&!/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(amount))return invalid(price);
+      ops.push(['listItems',{id:uid(),listId:list.id,name:name.value.trim(),group:group.value.trim(),
+        currency:list.baseCurrency,unitPrice:amount.replaceAll(',',''),quantity,paid:false,completed:false,
+        manualOrder:items.length+ops.length,createdAt:stamp,updatedAt:stamp,deletedAt:null}]);
+    }
     if(!ops.length)return;
     const order=items.map((x,i)=>['listItems',{...x,manualOrder:i}]);
     await commitRows(db,[...order,...ops]);modal.close();await refresh();
   },'primary');
-  input.oninput=()=>{add.textContent=tr('추가','Add','追加')+' · '+lines().length;add.disabled=!lines().length};
-  input.oninput();modal.append(input,group,add);input.focus();
+  const extra=action(tr('＋ 행 추가','＋ Add row','＋ 行を追加'),()=>line().firstChild.focus());
+  const footer=node('div',null,'batch-footer');
+  footer.append(extra,add);
+  grid.append(header,body);
+  modal.append(group,paste,grid,error,footer);
+  function fillRows(){
+    if(!input.value.trim())return;
+    const text=input.value;input.value='';appendLines(text);paste.open=false;
+  }
+  const apply=action(tr('행에 반영','Fill rows','行に反映'),fillRows,'apply-paste');
+  paste.append(apply);
+  input.oninput=()=>{apply.disabled=!input.value.trim();update()};
+  apply.disabled=true;
+  if(initial)appendLines(initial);
+  else for(let i=0;i<3;i++)line();
+  update();body.firstChild?.firstChild.focus();
 }
 export function multi(db,list,items,refresh,trash){
   const modal=sheet(tr('여러 항목 선택','Select items','複数選択'));

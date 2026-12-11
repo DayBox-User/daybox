@@ -1,5 +1,5 @@
-import {askPrompt,choose,showAlert} from './interaction.js?v=130';
-import {dec,decimal,divide,fmt,plus,negate,totals} from './money.js?v=130';
+import {askPrompt,choose,showAlert} from './interaction.js?v=131';
+import {dec,decimal,divide,fmt,plus,negate,totals} from './money.js?v=131';
 
 export function tr(ko,en,ja){
   return {ko,en,ja}[document.documentElement.lang] || en;
@@ -197,7 +197,7 @@ export async function summary(db,project,host,compact=false){
   const caption=tr('완료','Done','完了')+' '+done+' / '+tasks.length;
   const bar=node('progress');bar.max=tasks.length||1;bar.value=done;
   host.replaceChildren(node('strong',caption),bar);
-  const {occurrences}=await import('./calendar.js?v=130');
+  const {occurrences}=await import('./calendar.js?v=131');
   const next=occurrences(events.filter(x=>eventIds.has(x.id)),exceptions,today(),(Number(today().slice(0,4))+10)+'-12-31')
     .find(x=>!x.completed&&(x.endDate>today()||x.allDay||new Date(x.endDate+'T'+x.endTime)>=new Date()));
   if(next)host.append(node('p',tr('다음 일정','Next event','次の予定')+' · '+next.startDate+' '+next.title));
